@@ -1,97 +1,97 @@
-/**
- * Renderizador SVG paramétrico para ejercicios de Geometría Métrica y Espacial
- */
+import { useState } from 'react';
+import { Maximize2, X } from 'lucide-react';
+import ModalPortal from '../layout/ModalPortal';
+
 export default function GeometrySvg({ payload = {} }) {
-  const { shape = 'right_triangle', labels = {}, caption = '' } = payload;
+  const [expanded, setExpanded] = useState(false);
+  const shape = payload?.shape || 'rectangle';
+  const labels = payload?.labels || {};
+  const caption = payload?.caption || '';
+
+  const renderFigure = (large = false) => {
+    const svgCls = large
+      ? 'w-full max-w-md h-60 mx-auto text-primary'
+      : 'w-full max-w-[230px] sm:max-w-[280px] h-32 sm:h-40 mx-auto text-primary';
+
+    if (shape === 'right_triangle') {
+      return (
+        <svg viewBox="0 0 260 150" className={svgCls}>
+          <polygon
+            points="50,125 200,125 50,25"
+            fill="currentColor"
+            fillOpacity="0.14"
+            stroke="currentColor"
+            strokeWidth="3"
+          />
+          <polyline points="50,111 64,111 64,125" fill="none" stroke="currentColor" strokeWidth="2" />
+          <text x="36" y="80" textAnchor="end" fontSize="13" fontWeight="bold" fill="currentColor">
+            {labels.a || 'a'}
+          </text>
+          <text x="125" y="143" textAnchor="middle" fontSize="13" fontWeight="bold" fill="currentColor">
+            {labels.b || 'b'}
+          </text>
+          <text x="135" y="68" fontSize="13" fontWeight="bold" fill="currentColor">
+            {labels.c || 'c'}
+          </text>
+        </svg>
+      );
+    }
+
+    return (
+      <svg viewBox="0 0 260 140" className={svgCls}>
+        <rect
+          x="55"
+          y="24"
+          width="150"
+          height="82"
+          rx="6"
+          fill="currentColor"
+          fillOpacity="0.14"
+          stroke="currentColor"
+          strokeWidth="3"
+        />
+        <text x="130" y="18" textAnchor="middle" fontSize="12" fontWeight="bold" fill="currentColor">
+          {labels.base || 'Base'}
+        </text>
+        <text x="214" y="69" textAnchor="start" fontSize="12" fontWeight="bold" fill="currentColor">
+          {labels.height || 'Altura'}
+        </text>
+      </svg>
+    );
+  };
 
   return (
-    <div className="my-3 p-3 rounded-xl bg-th-subtle border border-border flex flex-col items-center">
-      <svg
-        viewBox="0 0 320 200"
-        className="w-full max-w-[340px] h-auto text-text"
-        role="img"
-        aria-label={caption || 'Figura geométrica'}
+    <div className="my-2 p-3 rounded-2xl bg-bg relative">
+      <button
+        type="button"
+        onClick={() => setExpanded(true)}
+        title="Ampliar figura"
+        aria-label="Ampliar figura"
+        className="absolute top-2.5 right-2.5 px-2 py-1 rounded-lg bg-surface/90 hover:bg-surface text-[11px] font-bold text-primary flex items-center gap-1 cursor-pointer shadow-xs"
       >
-        <defs>
-          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M 20 0 L 0 0 0 20" fill="none" stroke="currentColor" strokeOpacity="0.08" strokeWidth="1" />
-          </pattern>
-        </defs>
-        <rect width="320" height="200" fill="url(#grid)" rx="8" />
+        <Maximize2 className="w-3 h-3" />
+        <span>Ampliar</span>
+      </button>
 
-        {shape === 'right_triangle' && (
-          <g>
-            <polygon
-              points="70,160 240,160 70,45"
-              fill="var(--color-primary)"
-              fillOpacity="0.14"
-              stroke="var(--color-primary)"
-              strokeWidth="2.5"
-            />
-            {/* Ángulo recto */}
-            <polyline points="70,145 85,145 85,160" fill="none" stroke="var(--color-primary)" strokeWidth="1.8" />
-            {/* Etiquetas */}
-            <text x="52" y="105" fill="currentColor" fontSize="13" fontWeight="600" textAnchor="end">
-              {labels.a || 'a = 6 cm'}
-            </text>
-            <text x="155" y="180" fill="currentColor" fontSize="13" fontWeight="600" textAnchor="middle">
-              {labels.b || 'b = 8 cm'}
-            </text>
-            <text x="172" y="95" fill="var(--color-primary)" fontSize="13" fontWeight="700" textAnchor="start">
-              {labels.c || 'c = ?'}
-            </text>
-          </g>
-        )}
+      {renderFigure(false)}
+      {caption && <p className="text-[11px] text-muted text-center mt-1">{caption}</p>}
 
-        {shape === 'circle' && (
-          <g>
-            <circle
-              cx="160"
-              cy="100"
-              r="65"
-              fill="var(--color-primary)"
-              fillOpacity="0.14"
-              stroke="var(--color-primary)"
-              strokeWidth="2.5"
-            />
-            <line
-              x1="160"
-              y1="100"
-              x2="225"
-              y2="100"
-              stroke="var(--color-primary)"
-              strokeWidth="2"
-              strokeDasharray="4 3"
-            />
-            <circle cx="160" cy="100" r="3.5" fill="var(--color-primary)" />
-            <text x="192" y="92" fill="currentColor" fontSize="13" fontWeight="600" textAnchor="middle">
-              {labels.r || 'r = 5 cm'}
-            </text>
-          </g>
-        )}
-
-        {shape === 'rectangle' && (
-          <g>
-            <rect
-              x="65"
-              y="45"
-              width="190"
-              height="105"
-              fill="var(--color-primary)"
-              fillOpacity="0.14"
-              stroke="var(--color-primary)"
-              strokeWidth="2.5"
-            />
-            <text x="160" y="170" fill="currentColor" fontSize="13" fontWeight="600" textAnchor="middle">
-              {labels.base || 'Base = 12 m'}
-            </text>
-            <text x="52" y="102" fill="currentColor" fontSize="13" fontWeight="600" textAnchor="end">
-              {labels.height || 'h = 7 m'}
-            </text>
-          </g>
-        )}
-      </svg>
-      {caption && <p className="mt-1.5 text-xs text-muted text-center">{caption}</p>}
+      <ModalPortal isOpen={expanded} onClose={() => setExpanded(false)}>
+        <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
+          <span className="font-extrabold text-sm">Figura Geométrica</span>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="p-1.5 rounded-xl hover:bg-surface cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-5 space-y-3">
+          {renderFigure(true)}
+          {caption && <p className="text-xs text-muted text-center">{caption}</p>}
+        </div>
+      </ModalPortal>
     </div>
   );
 }
