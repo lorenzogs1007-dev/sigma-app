@@ -6,7 +6,7 @@ import {
   Target,
   UserCircle2,
   LayoutDashboard,
-  MoreHorizontal,
+  Menu,
   LogOut,
   ShieldCheck,
   Palette,
@@ -33,7 +33,8 @@ export default function SidebarShell({ children }) {
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Estudiante';
 
-  const navItems = [
+  // Orden en escritorio
+  const desktopNavItems = [
     { id: 'learn', to: '/', label: 'Aprender', Icon: Compass, accent: 'text-amber-500' },
     { id: 'leagues', to: '/ligas', label: 'Ligas', Icon: Trophy, accent: 'text-yellow-500' },
     { id: 'quests', to: '/desafios', label: 'Desafíos', Icon: Target, accent: 'text-rose-500' },
@@ -43,6 +44,14 @@ export default function SidebarShell({ children }) {
       : []),
   ];
 
+  // Orden en móvil: Aprender (Ruta) exactamente en el centro de los 5 botones
+  const mobileNavItems = [
+    { id: 'leagues', to: '/ligas', label: 'Ligas', Icon: Trophy, accent: 'text-yellow-500' },
+    { id: 'quests', to: '/desafios', label: 'Desafíos', Icon: Target, accent: 'text-rose-500' },
+    { id: 'learn', to: '/', label: 'Aprender', Icon: Compass, accent: 'text-amber-500', isCenter: true },
+    { id: 'profile', to: '/cuenta', label: 'Perfil', Icon: UserCircle2, accent: 'text-sky-500' },
+  ];
+
   const isActive = (pathStr) => {
     if (pathStr === '/') return location.pathname === '/' || location.pathname.startsWith('/modulo');
     return location.pathname.startsWith(pathStr);
@@ -50,7 +59,7 @@ export default function SidebarShell({ children }) {
 
   return (
     <div className="min-h-screen bg-bg text-text flex flex-col md:flex-row">
-      {/* SIDEBAR IZQUIERDA SIN BORDE LATERAL Y CON FONDO UNIFICADO */}
+      {/* SIDEBAR IZQUIERDA EN ESCRITORIO */}
       <aside className="hidden md:flex md:w-20 xl:w-60 shrink-0 flex-col justify-between bg-bg sticky top-0 h-screen px-2.5 xl:px-4 py-5 z-40">
         <div className="space-y-6">
           <Link
@@ -66,7 +75,7 @@ export default function SidebarShell({ children }) {
           </Link>
 
           <nav className="space-y-1.5" aria-label="Navegación principal">
-            {navItems.map((item) => {
+            {desktopNavItems.map((item) => {
               const active = isActive(item.to);
               const IconComp = item.Icon;
               return (
@@ -89,16 +98,16 @@ export default function SidebarShell({ children }) {
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
-              title="Temas y privacidad"
-              className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider border border-transparent text-muted hover:bg-surface/60 hover:text-text transition-colors"
+              title="Menú y preferencias"
+              className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider border border-transparent text-muted hover:bg-surface/60 hover:text-text transition-colors cursor-pointer"
             >
-              <MoreHorizontal className="w-5 h-5 shrink-0 text-purple-500" />
+              <Menu className="w-5 h-5 shrink-0 text-purple-500" />
               <span className="hidden xl:inline">Más</span>
             </button>
           </nav>
         </div>
 
-        {/* Pie del Sidebar: Modo claro/oscuro + Botón Cerrar Sesión directo */}
+        {/* En escritorio: Modo claro/oscuro y Cerrar sesión directos */}
         <div className="space-y-2 pt-3">
           <button
             type="button"
@@ -129,14 +138,14 @@ export default function SidebarShell({ children }) {
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
-      <div className="flex-1 min-w-0 bg-bg pb-16 md:pb-0">{children}</div>
+      <div className="flex-1 min-w-0 bg-bg pb-20 md:pb-0">{children}</div>
 
-      {/* BARRA INFERIOR MÓVIL: incluye icono directo de Cerrar Sesión al final */}
+      {/* BARRA INFERIOR MÓVIL: 5 botones grandes, Aprender (Ruta) en el centro y 3 líneas (Menu) a la derecha */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-border px-1.5 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around"
         aria-label="Navegación móvil"
       >
-        {navItems.map((item) => {
+        {mobileNavItems.map((item) => {
           const active = isActive(item.to);
           const IconComp = item.Icon;
           return (
@@ -144,38 +153,41 @@ export default function SidebarShell({ children }) {
               key={item.id}
               to={item.to}
               aria-label={item.label}
-              className={`p-2 rounded-2xl border transition-colors ${
-                active
-                  ? 'bg-primary-soft border-primary/30 text-primary'
-                  : 'border-transparent text-muted'
+              className={`flex items-center justify-center transition-all ${
+                item.isCenter
+                  ? `w-14 h-14 -mt-3 rounded-2xl shadow-lg border ${
+                      active
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-primary-soft text-primary border-primary/30'
+                    }`
+                  : `w-12 h-12 rounded-2xl border ${
+                      active
+                        ? 'bg-primary-soft border-primary/30 text-primary'
+                        : 'border-transparent text-muted hover:bg-th-subtle'
+                    }`
               }`}
             >
-              <IconComp className={`w-5 h-5 ${active ? 'text-primary' : item.accent}`} />
+              <IconComp
+                className={`${item.isCenter ? 'w-7 h-7' : 'w-6 h-6'} ${
+                  item.isCenter && active ? 'text-white' : active ? 'text-primary' : item.accent
+                }`}
+              />
             </Link>
           );
         })}
 
+        {/* Botón de 3 líneas (Hamburguesa) que abre el modal centrado con Panel Docente, Temas y Cerrar Sesión */}
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
-          aria-label="Más opciones"
-          className="p-2 rounded-2xl border border-transparent text-muted"
+          aria-label="Menú de opciones"
+          className="w-12 h-12 rounded-2xl border border-transparent text-muted hover:bg-th-subtle flex items-center justify-center"
         >
-          <MoreHorizontal className="w-5 h-5 text-purple-500" />
-        </button>
-
-        <button
-          type="button"
-          onClick={signOut}
-          aria-label="Cerrar sesión"
-          title="Cerrar sesión"
-          className="p-2 rounded-2xl border border-transparent text-red-500 hover:bg-red-500/10"
-        >
-          <LogOut className="w-5 h-5" />
+          <Menu className="w-7 h-7 text-purple-500" />
         </button>
       </nav>
 
-      {/* MODAL PORTAL PARA "MÁS" */}
+      {/* MODAL CENTRADO EN PANTALLA */}
       <ModalPortal isOpen={moreOpen} onClose={() => setMoreOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
           <div>
@@ -191,7 +203,20 @@ export default function SidebarShell({ children }) {
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 overflow-y-auto space-y-3.5 text-xs">
+          {/* Acceso rápido a Panel Docente/Admin si tiene permisos */}
+          {isStaff && (
+            <Link
+              to="/admin"
+              onClick={() => setMoreOpen(false)}
+              className="w-full p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-2.5"
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span>Abrir Panel Docente / Administración</span>
+            </Link>
+          )}
+
+          {/* Paleta de color */}
           <div className="space-y-2">
             <p className="font-extrabold uppercase tracking-wider text-muted flex items-center gap-1.5">
               <Palette className="w-4 h-4 text-primary" />
@@ -219,6 +244,7 @@ export default function SidebarShell({ children }) {
             </div>
           </div>
 
+          {/* Modo claro/oscuro */}
           <div className="flex items-center justify-between p-3 rounded-xl bg-bg border border-border">
             <span className="font-bold">Apariencia de pantalla</span>
             <button
@@ -231,6 +257,7 @@ export default function SidebarShell({ children }) {
             </button>
           </div>
 
+          {/* Privacidad */}
           <Link
             to="/privacidad"
             onClick={() => setMoreOpen(false)}
@@ -240,13 +267,14 @@ export default function SidebarShell({ children }) {
             <span>Política de Privacidad (Ley 1581 / Habeas Data)</span>
           </Link>
 
+          {/* Cerrar sesión */}
           <button
             type="button"
             onClick={() => {
               setMoreOpen(false);
               signOut();
             }}
-            className="w-full p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 font-extrabold flex items-center justify-center gap-2 hover:bg-red-500/15"
+            className="w-full p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 font-extrabold flex items-center justify-center gap-2 hover:bg-red-500/15"
           >
             <LogOut className="w-4 h-4" />
             <span>Cerrar sesión</span>
