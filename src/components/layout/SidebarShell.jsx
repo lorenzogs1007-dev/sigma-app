@@ -89,7 +89,7 @@ export default function SidebarShell({ children }) {
             <button
               type="button"
               onClick={() => setMoreOpen(true)}
-              title="Más opciones y temas"
+              title="Temas y privacidad"
               className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider border border-transparent text-muted hover:bg-surface/60 hover:text-text transition-colors"
             >
               <MoreHorizontal className="w-5 h-5 shrink-0 text-purple-500" />
@@ -98,12 +98,13 @@ export default function SidebarShell({ children }) {
           </nav>
         </div>
 
-        <div className="pt-3">
+        {/* Pie del Sidebar: Modo claro/oscuro + Botón Cerrar Sesión directo */}
+        <div className="space-y-2 pt-3">
           <button
             type="button"
             onClick={toggleMode}
             title={mode === 'light' ? 'Modo oscuro' : 'Modo claro'}
-            className="w-full flex items-center justify-center xl:justify-start gap-3 px-3 py-2.5 rounded-xl bg-surface/70 hover:bg-surface text-xs font-bold transition-colors"
+            className="w-full flex items-center justify-center xl:justify-start gap-3 px-3 py-2.5 rounded-xl bg-surface/70 hover:bg-surface text-xs font-bold transition-colors cursor-pointer"
           >
             {mode === 'light' ? (
               <Moon className="w-4 h-4 text-primary shrink-0" />
@@ -114,15 +115,25 @@ export default function SidebarShell({ children }) {
               {mode === 'light' ? 'Modo Oscuro' : 'Modo Claro'}
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={signOut}
+            title="Cerrar sesión"
+            className="w-full flex items-center justify-center xl:justify-start gap-3 px-3 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-500 text-xs font-extrabold transition-colors cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 shrink-0" />
+            <span className="hidden xl:inline">Cerrar sesión</span>
+          </button>
         </div>
       </aside>
 
       {/* CONTENIDO PRINCIPAL */}
       <div className="flex-1 min-w-0 bg-bg pb-16 md:pb-0">{children}</div>
 
-      {/* BARRA INFERIOR MÓVIL */}
+      {/* BARRA INFERIOR MÓVIL: incluye icono directo de Cerrar Sesión al final */}
       <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-border px-2 flex items-center justify-around"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-16 bg-surface border-t border-border px-1.5 flex items-center justify-around"
         aria-label="Navegación móvil"
       >
         {navItems.map((item) => {
@@ -133,13 +144,13 @@ export default function SidebarShell({ children }) {
               key={item.id}
               to={item.to}
               aria-label={item.label}
-              className={`p-2.5 rounded-2xl border transition-colors ${
+              className={`p-2 rounded-2xl border transition-colors ${
                 active
                   ? 'bg-primary-soft border-primary/30 text-primary'
                   : 'border-transparent text-muted'
               }`}
             >
-              <IconComp className={`w-6 h-6 ${active ? 'text-primary' : item.accent}`} />
+              <IconComp className={`w-5 h-5 ${active ? 'text-primary' : item.accent}`} />
             </Link>
           );
         })}
@@ -148,9 +159,19 @@ export default function SidebarShell({ children }) {
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-label="Más opciones"
-          className="p-2.5 rounded-2xl border border-transparent text-muted"
+          className="p-2 rounded-2xl border border-transparent text-muted"
         >
-          <MoreHorizontal className="w-6 h-6 text-purple-500" />
+          <MoreHorizontal className="w-5 h-5 text-purple-500" />
+        </button>
+
+        <button
+          type="button"
+          onClick={signOut}
+          aria-label="Cerrar sesión"
+          title="Cerrar sesión"
+          className="p-2 rounded-2xl border border-transparent text-red-500 hover:bg-red-500/10"
+        >
+          <LogOut className="w-5 h-5" />
         </button>
       </nav>
 

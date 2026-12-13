@@ -9,13 +9,14 @@ import {
   Award,
   BarChart2,
   ShieldCheck,
+  LogOut,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
 
 export default function Account() {
-  const { user, profile, refreshProfile, updatePassword } = useAuth();
+  const { user, profile, refreshProfile, updatePassword, signOut } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') === 'seguridad' ? 'seguridad' : 'perfil';
 
@@ -113,7 +114,6 @@ export default function Account() {
   return (
     <SidebarShell>
       <main className="max-w-4xl mx-auto px-3 sm:px-6 pt-5 pb-10 space-y-5">
-        {/* Cabecera de Perfil corregida (sin superposición sobre el nombre) */}
         <div className="bg-surface border border-border rounded-3xl overflow-hidden shadow-xs">
           <div className="h-24 bg-gradient-to-r from-[#221942] via-[#4c2e85] to-primary relative flex items-center justify-center">
             <span className="text-4xl font-black text-[#ffd47b] select-none">Σ</span>
@@ -138,7 +138,7 @@ export default function Account() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 tabular-nums">
+            <div className="flex flex-wrap items-center gap-2.5 tabular-nums">
               <div className="px-3.5 py-2 rounded-xl bg-th-subtle border border-border text-center">
                 <p className="text-[10px] text-muted uppercase font-bold">Puntaje XP</p>
                 <p className="text-base font-black text-primary flex items-center justify-center gap-1">
@@ -153,11 +153,18 @@ export default function Account() {
                   {history.length} ítems
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={signOut}
+                className="px-3.5 py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-red-500 text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Cerrar sesión</span>
+              </button>
             </div>
           </div>
         </div>
 
-        {/* Pestañas */}
         <div className="flex gap-2 border-b border-border pb-2">
           <button
             type="button"
