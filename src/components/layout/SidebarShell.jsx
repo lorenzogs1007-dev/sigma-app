@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Compass,
@@ -33,6 +33,12 @@ export default function SidebarShell({ children, hideMobileNav = false }) {
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Estudiante';
 
+  // Reiniciar scroll de ventana al cambiar de ruta para no arrastrar el scroll de la ruta hacia Clasificación, Perfil o Desafíos
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    setMoreOpen(false);
+  }, [location.pathname]);
+
   const desktopNavItems = [
     { id: 'learn', to: '/', label: 'Aprender', Icon: Compass, accent: 'text-amber-500' },
     { id: 'leagues', to: '/ligas', label: 'Ligas', Icon: Trophy, accent: 'text-yellow-500' },
@@ -56,7 +62,8 @@ export default function SidebarShell({ children, hideMobileNav = false }) {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex flex-col md:flex-row">
+    <div className="min-h-[100dvh] md:min-h-screen bg-bg text-text flex flex-col md:flex-row overflow-x-hidden md:overflow-visible">
+      {/* SIDEBAR IZQUIERDA EN ESCRITORIO */}
       <aside className="hidden md:flex md:w-20 xl:w-60 shrink-0 flex-col justify-between bg-bg sticky top-0 h-screen px-2.5 xl:px-4 py-5 z-40">
         <div className="space-y-6">
           <Link
@@ -133,8 +140,10 @@ export default function SidebarShell({ children, hideMobileNav = false }) {
         </div>
       </aside>
 
-      <div className={`flex-1 min-w-0 bg-bg ${hideMobileNav ? 'pb-6' : 'pb-20 md:pb-0'}`}>{children}</div>
+      {/* CONTENIDO PRINCIPAL */}
+      <div className={`flex-1 min-w-0 bg-bg ${hideMobileNav ? 'pb-4' : 'pb-20 md:pb-0'}`}>{children}</div>
 
+      {/* BARRA INFERIOR MÓVIL */}
       {!hideMobileNav && (
         <nav
           className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around"
@@ -182,6 +191,7 @@ export default function SidebarShell({ children, hideMobileNav = false }) {
         </nav>
       )}
 
+      {/* MODAL CENTRADO EN PANTALLA */}
       <ModalPortal isOpen={moreOpen} onClose={() => setMoreOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
           <div>

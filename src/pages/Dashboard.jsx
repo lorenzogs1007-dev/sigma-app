@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Play,
@@ -67,6 +67,8 @@ const DUO_WAVE_X = [0, 45, 70, 45, 0, -45, -70, -45];
 
 export default function Dashboard() {
   const { user, profile } = useAuth();
+  const mobileRouteRef = useRef(null);
+  const bottomAnchorRef = useRef(null);
 
   const [modules, setModules] = useState(DEFAULT_MODULES);
   const [progressStats, setProgressStats] = useState({});
@@ -132,9 +134,21 @@ export default function Dashboard() {
   const ascendingNodes = [...logicalNodes].reverse();
   const currentLiveNode = logicalNodes.find((n) => n.status === 'live') || logicalNodes[0];
 
+  const scrollToBottomStart = () => {
+    if (window.innerWidth < 768 && mobileRouteRef.current) {
+      mobileRouteRef.current.scrollTop = mobileRouteRef.current.scrollHeight;
+    } else {
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+    }
+  };
+
   useEffect(() => {
     if (!loading) {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      if (window.innerWidth < 768 && mobileRouteRef.current) {
+        mobileRouteRef.current.scrollTop = mobileRouteRef.current.scrollHeight;
+      } else {
+        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      }
     }
   }, [loading]);
 
@@ -176,17 +190,16 @@ export default function Dashboard() {
   return (
     <SidebarShell>
       <div
-        className="max-w-5xl mx-auto px-3 sm:px-6 pt-4 pb-16"
+        ref={mobileRouteRef}
+        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-4 pb-8 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
         }}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          {/* COLUMNA CENTRAL */}
           <section className="lg:col-span-7 space-y-6">
-            {/* Banner fijo superior de Etapa 1 */}
-            <div className="sticky top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
+            <div className="sticky top-1 md:top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
                   ETAPA 1 · RUTA ASCENDENTE SABER 11°
@@ -201,7 +214,7 @@ export default function Dashboard() {
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+                    scrollToBottomStart();
                   }}
                   title="Bajar al Nivel 1 (inicio)"
                   className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors"
@@ -209,7 +222,6 @@ export default function Dashboard() {
                   <ArrowDown className="w-4 h-4" />
                 </button>
 
-                {/* Botón Guía abre el resumen teórico general de los retos (NO manda al reto 1) */}
                 <button
                   type="button"
                   onClick={(e) => {
@@ -224,7 +236,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* Meta / Cima superior */}
             <div className="flex items-center gap-3 px-2 pt-2">
               <div className="h-px flex-1 bg-border" />
               <span className="text-[11px] font-extrabold text-muted uppercase tracking-wider">
@@ -233,7 +244,6 @@ export default function Dashboard() {
               <div className="h-px flex-1 bg-border" />
             </div>
 
-            {/* Sendero vertical ascendente (Nivel 5 arriba -> Nivel 1 abajo) */}
             {loading ? (
               <div className="py-24 text-center text-xs font-semibold text-muted">
                 Cargando ruta de niveles...
@@ -409,7 +419,7 @@ export default function Dashboard() {
               </div>
             )}
 
-            <div className="flex items-center gap-3 px-2 pt-2">
+            <div ref={bottomAnchorRef} className="flex items-center gap-3 px-2 pt-2">
               <div className="h-px flex-1 bg-border" />
               <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
                 Inicio de la Ruta · Nivel 1
@@ -418,7 +428,6 @@ export default function Dashboard() {
             </div>
           </section>
 
-          {/* COLUMNA DERECHA STICKY */}
           <aside className="hidden lg:block lg:col-span-5 lg:sticky lg:top-4 space-y-4 tabular-nums">
             <div className="grid grid-cols-4 gap-2">
               {topStats.map((stat) => {
@@ -529,7 +538,6 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {/* MODAL PORTAL: GUÍA GENERAL DE LA ETAPA (EXPLICATIVA Y TEÓRICA) */}
       <ModalPortal isOpen={isGeneralGuideOpen} onClose={() => setIsGeneralGuideOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">

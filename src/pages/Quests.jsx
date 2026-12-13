@@ -58,8 +58,8 @@ export default function Quests() {
 
   return (
     <SidebarShell>
-      <main className="max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-10 space-y-5">
-        <div className="bg-surface border border-border rounded-2xl p-5">
+      <div className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-3xl mx-auto px-3 sm:px-6 pt-5 pb-10 space-y-5">
+        <div className="bg-surface rounded-2xl p-5">
           <h1 className="text-xl font-black">Desafíos Diarios</h1>
           <p className="text-xs text-muted mt-1">
             Cumple tus metas diarias de entrenamiento matemático.
@@ -75,7 +75,7 @@ export default function Quests() {
             return (
               <div
                 key={q.id}
-                className="bg-surface border border-border rounded-2xl p-4 sm:p-5 flex items-center gap-4"
+                className="bg-surface rounded-2xl p-4 sm:p-5 flex items-center gap-4"
               >
                 <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${q.color}`}>
                   <IconComp className="w-6 h-6" />
@@ -103,7 +103,7 @@ export default function Quests() {
             );
           })}
         </div>
-      </main>
+      </div>
     </SidebarShell>
   );
 }
