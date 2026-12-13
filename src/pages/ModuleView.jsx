@@ -11,14 +11,14 @@ import {
   BrainCircuit,
   Trophy,
   RotateCcw,
+  AlertTriangle,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { MODULE_GUIDES, pickRandomAutonomyQuestion } from '../data/autonomyTemplates';
 import SidebarShell from '../components/layout/SidebarShell';
 import MathRenderer from '../components/math/MathRenderer';
-import GeometrySvg from '../components/math/GeometrySvg';
-import StatsVisual from '../components/math/StatsVisual';
+import CustomVisualRenderer from '../components/math/CustomVisualRenderer';
 
 export default function ModuleView() {
   const { id } = useParams();
@@ -27,6 +27,7 @@ export default function ModuleView() {
   const { user, profile, refreshProfile } = useAuth();
 
   const [moduleInfo, setModuleInfo] = useState(null);
+  const [allVariantsByGroup, setAllVariantsByGroup] = useState({});
   const [questions, setQuestions] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selected, setSelected] = useState('');
@@ -37,9 +38,10 @@ export default function ModuleView() {
   const [showGuide, setShowGuide] = useState(false);
   const [loading, setLoading] = useState(true);
 
+  const [passingThreshold, setPassingThreshold] = useState(80);
   const [levelCompleted, setLevelCompleted] = useState(false);
-  const [sessionCorrect, setSessionCorrect] = useState(0);
-  const [sessionTotal, setSessionTotal] = useState(0);
+  const [sessionCorrectFirstTry, setSessionCorrectFirstTry] = useState(0);
+  const [sessionTotalUnique, setSessionTotalUnique] = useState(0);
   const [dockAnimKey, setDockAnimKey] = useState(0);
 
   const questionStartRef = useRef(Date.now());
@@ -60,11 +62,28 @@ export default function ModuleView() {
     return () => clearInterval(interval);
   }, [submitted, autonomyCard, levelCompleted]);
 
+  const buildSessionDeck = (rawQuestions) => {
+    // Agrupar variantes isomórficas por variant_group (o por id si no tiene grupo)
+    const groups = {};
+    (rawQuestions || []).forEach((q) => {
+      const grpKey = q.variant_group && q.variant_group.trim() ? q.variant_group.trim() : q.id;
+      if (!groups[grpKey]) groups[grpKey] = [];
+      groups[grpKey].push(q);
+    });
+
+    // Elegir exactamente UNA variante aleatoria por cada grupo conceptual para esta sesión
+    const selectedDeck = Object.values(groups)
+      .map((variants) => variants[Math.floor(Math.random() * variants.length)])
+      .sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
+
+    return { groups, selectedDeck };
+  };
+
   useEffect(() => {
     const loadModule = async () => {
       setLoading(true);
       if (!supabase) return;
-      const [{ data: mod }, { data: qs }] = await Promise.all([
+      const [{ data: mod }, { data: qs }, { data: thresholdSetting }] = await Promise.all([
         supabase.from('modules').select('*').eq('id', moduleId).single(),
         supabase
           .from('questions')
@@ -72,18 +91,18 @@ export default function ModuleView() {
           .eq('module_id', moduleId)
           .order('difficulty', { ascending: true })
           .order('created_at', { ascending: true }),
+        supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
       ]);
 
-      const seenPrompts = new Set();
-      const uniqueQuestions = (qs || []).filter((item) => {
-        const key = `${item.prompt_latex}::${item.correct_option}`;
-        if (seenPrompts.has(key)) return false;
-        seenPrompts.add(key);
-        return true;
-      });
+      if (thresholdSetting?.value?.percent) {
+        setPassingThreshold(Number(thresholdSetting.value.percent));
+      }
+
+      const { groups, selectedDeck } = buildSessionDeck(qs || []);
 
       setModuleInfo(mod);
-      setQuestions(uniqueQuestions);
+      setAllVariantsByGroup(groups);
+      setQuestions(selectedDeck);
       setCurrentIndex(0);
       setSelected('');
       setNumericAnswer('');
@@ -92,8 +111,8 @@ export default function ModuleView() {
       setUsedGuide(false);
       setShowGuide(false);
       setLevelCompleted(false);
-      setSessionCorrect(0);
-      setSessionTotal(0);
+      setSessionCorrectFirstTry(0);
+      setSessionTotalUnique(0);
       setAutonomyCard(null);
       setAutonomySelected('');
       setUsedAutonomyIds([]);
@@ -107,12 +126,12 @@ export default function ModuleView() {
 
   const currentQuestion = questions[currentIndex];
   const hasMultipleChoice = Array.isArray(currentQuestion?.options) && currentQuestion.options.length > 0;
+  const hasVisualResource =
+    Boolean(currentQuestion?.visual_type) && currentQuestion.visual_type !== 'none';
 
   const areShortOptions =
     hasMultipleChoice &&
     currentQuestion.options.every((o) => String(o.text || '').length <= 18);
-
-  const isShortPrompt = String(currentQuestion?.prompt_latex || '').length <= 85;
 
   const normalizeNumeric = (val) =>
     String(val ?? '')
@@ -142,9 +161,10 @@ export default function ModuleView() {
     const isCorrect = checkAnswerIsCorrect();
     const chosenVal = hasMultipleChoice ? selected : numericAnswer.trim();
 
+    // Solo cuenta para el porcentaje de aprobación sin repetición si es el primer intento de ese grupo
     if (!isRetry) {
-      setSessionTotal((t) => t + 1);
-      if (isCorrect) setSessionCorrect((c) => c + 1);
+      setSessionTotalUnique((t) => t + 1);
+      if (isCorrect) setSessionCorrectFirstTry((c) => c + 1);
     }
 
     if (supabase && user) {
@@ -171,6 +191,16 @@ export default function ModuleView() {
   };
 
   const handleRetrySame = () => {
+    // Si existe otra variante isomórfica del mismo grupo, cambiar a esa variante para el reintento
+    const grpKey = currentQuestion?.variant_group;
+    if (grpKey && allVariantsByGroup[grpKey]?.length > 1) {
+      const alternates = allVariantsByGroup[grpKey].filter((v) => v.id !== currentQuestion.id);
+      if (alternates.length > 0) {
+        const nextVar = alternates[Math.floor(Math.random() * alternates.length)];
+        setQuestions((prev) => prev.map((item, i) => (i === currentIndex ? nextVar : item)));
+      }
+    }
+
     setSubmitted(false);
     setIsRetry(true);
     setSelected('');
@@ -235,14 +265,17 @@ export default function ModuleView() {
   };
 
   const handleRestartLevel = () => {
+    const allQs = Object.values(allVariantsByGroup).flat();
+    const { selectedDeck } = buildSessionDeck(allQs);
+    setQuestions(selectedDeck);
     setCurrentIndex(0);
     setSelected('');
     setNumericAnswer('');
     setSubmitted(false);
     setIsRetry(false);
     setLevelCompleted(false);
-    setSessionCorrect(0);
-    setSessionTotal(0);
+    setSessionCorrectFirstTry(0);
+    setSessionTotalUnique(0);
     setAutonomyCard(null);
     setUsedAutonomyIds([]);
     questionStartRef.current = Date.now();
@@ -263,17 +296,20 @@ export default function ModuleView() {
   const isCurrentCorrect = submitted && checkAnswerIsCorrect();
   const canVerify = hasMultipleChoice ? Boolean(selected) : Boolean(numericAnswer.trim());
 
+  const achievedPct =
+    sessionTotalUnique > 0 ? Math.round((sessionCorrectFirstTry / sessionTotalUnique) * 100) : 0;
+  const passedRequirement = achievedPct >= passingThreshold;
+
   return (
     <SidebarShell hideMobileNav>
-      {/* Contenedor con scroll interno aislado en móvil para no afectar otras vistas */}
-      <div className="h-[100dvh] overflow-y-auto flex flex-col justify-between pb-36">
+      <div className="h-[100dvh] overflow-y-auto flex flex-col justify-between pb-28">
         <main
           className={`${
             showGuide ? 'max-w-6xl' : 'max-w-3xl'
-          } w-full mx-auto px-3 sm:px-6 pt-3 space-y-3 transition-all duration-200`}
+          } w-full flex-1 flex flex-col mx-auto px-3 sm:px-6 pt-3 transition-all duration-200`}
         >
           {/* Barra superior minimalista */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             <Link
               to="/"
               aria-label="Salir a la ruta"
@@ -315,14 +351,20 @@ export default function ModuleView() {
             </button>
           </div>
 
-          <div className={`grid grid-cols-1 ${showGuide ? 'lg:grid-cols-12' : ''} gap-5 items-start`}>
-            <div className={`${showGuide ? 'lg:col-span-7' : ''} space-y-3`}>
+          <div
+            className={`flex-1 flex flex-col ${
+              showGuide ? 'lg:grid lg:grid-cols-12' : ''
+            } gap-5 pt-2`}
+          >
+            <div className={`${showGuide ? 'lg:col-span-7' : ''} flex-1 flex flex-col`}>
+              {/* Encabezado de tema + indicador de variante */}
               {moduleInfo && !levelCompleted && (
-                <div className="flex items-center justify-between gap-2 px-1">
-                  <h1 className="text-xs sm:text-sm font-black text-muted uppercase tracking-wider truncate">
-                    {currentQuestion?.topic
-                      ? `${moduleInfo.title} · ${currentQuestion.topic.replace(/-/g, ' ')}`
-                      : moduleInfo.title}
+                <div className="flex items-center justify-between gap-2 px-1 pb-2 shrink-0">
+                  <h1 className="text-xs font-black text-muted uppercase tracking-wider truncate">
+                    {moduleInfo.title}
+                    {currentQuestion?.variant_group
+                      ? ` · ${currentQuestion.variant_group} (${currentQuestion.variant_label || 'A'})`
+                      : ''}
                   </h1>
                   {currentQuestion && (
                     <span className="text-[11px] font-bold text-muted tabular-nums shrink-0">
@@ -333,26 +375,42 @@ export default function ModuleView() {
               )}
 
               {loading ? (
-                <div className="h-60 rounded-2xl bg-surface animate-pulse" />
+                <div className="flex-1 rounded-2xl bg-surface animate-pulse" />
               ) : levelCompleted ? (
-                <div className="anim-success bg-surface rounded-3xl p-7 sm:p-9 text-center space-y-5 shadow-sm">
-                  <div className="w-20 h-20 rounded-3xl bg-emerald-500/15 text-emerald-500 flex items-center justify-center mx-auto">
-                    <Trophy className="w-10 h-10" />
+                <div className="my-auto anim-success bg-surface rounded-3xl p-7 sm:p-9 text-center space-y-5 shadow-sm">
+                  <div
+                    className={`w-20 h-20 rounded-3xl flex items-center justify-center mx-auto ${
+                      passedRequirement
+                        ? 'bg-emerald-500/15 text-emerald-500'
+                        : 'bg-amber-500/15 text-amber-500'
+                    }`}
+                  >
+                    {passedRequirement ? (
+                      <Trophy className="w-10 h-10" />
+                    ) : (
+                      <AlertTriangle className="w-10 h-10" />
+                    )}
                   </div>
 
                   <div className="space-y-1.5">
-                    <span className="text-xs font-black uppercase tracking-wider text-emerald-500">
-                      ¡Nivel Superado!
+                    <span
+                      className={`text-xs font-black uppercase tracking-wider ${
+                        passedRequirement ? 'text-emerald-500' : 'text-amber-500'
+                      }`}
+                    >
+                      {passedRequirement
+                        ? `¡Nivel Superado! (${achievedPct}% sin repetición)`
+                        : `Meta del docente: ${passingThreshold}% sin repetición`}
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-                      {moduleInfo?.title || 'Módulo completado'}
+                      {moduleInfo?.title || 'Módulo finalizado'}
                     </h2>
                     <p className="text-sm text-muted max-w-md mx-auto">
-                      Completaste los {questions.length} retos con{' '}
+                      Obtuviste{' '}
                       <strong className="text-text">
-                        {sessionCorrect}/{sessionTotal}
+                        {sessionCorrectFirstTry}/{sessionTotalUnique} ({achievedPct}%)
                       </strong>{' '}
-                      aciertos al primer intento.
+                      aciertos al primer intento (requisito configurado: {passingThreshold}%).
                     </p>
                   </div>
 
@@ -363,7 +421,7 @@ export default function ModuleView() {
                       className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-th-subtle hover:bg-primary-soft text-text font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <RotateCcw className="w-4 h-4" />
-                      <span>Practicar de nuevo</span>
+                      <span>Nuevo intento con otras variantes</span>
                     </button>
 
                     <button
@@ -377,7 +435,7 @@ export default function ModuleView() {
                   </div>
                 </div>
               ) : autonomyCard ? (
-                <div className="anim-success bg-surface rounded-3xl p-5 sm:p-6 space-y-4 shadow-sm">
+                <div className="my-auto anim-success bg-surface rounded-3xl p-5 sm:p-6 space-y-5 shadow-sm">
                   <div className="flex items-center justify-between">
                     <span className="inline-flex items-center gap-1.5 text-primary text-xs font-black uppercase tracking-wider">
                       <BrainCircuit className="w-4 h-4" />
@@ -392,7 +450,7 @@ export default function ModuleView() {
                     <MathRenderer text={autonomyCard.prompt} />
                   </h2>
 
-                  <div className="flex flex-wrap justify-center gap-2.5 pt-1">
+                  <div className="flex flex-wrap justify-center gap-2.5 pt-2">
                     {autonomyCard.options.map((opt) => (
                       <button
                         key={opt.id}
@@ -410,92 +468,103 @@ export default function ModuleView() {
                   </div>
                 </div>
               ) : currentQuestion ? (
-                /* Tarjeta con pregunta centrada si es breve y opciones justo encima de la barra inferior */
-                <div className="bg-surface rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col justify-between min-h-[340px] space-y-5">
-                  <div className="space-y-4">
-                    <div
-                      className={`text-lg sm:text-xl leading-snug font-bold ${
-                        isShortPrompt ? 'text-center max-w-xl mx-auto' : 'text-left'
-                      }`}
-                    >
-                      <MathRenderer text={currentQuestion.prompt_latex} />
+                /* ESTRUCTURA DE 3 DIVS SEPARADOS:
+                   1) Div de Pregunta (centrado verticalmente)
+                   2) Div de Recurso Visual (centrado verticalmente, solo aparece si hay recurso)
+                   3) Div de Opciones (alineado al fondo, justo encima de la barra COMPROBAR) */
+                <div className="flex-1 flex flex-col justify-between gap-3">
+                  {/* ZONA CENTRAL: Pregunta + Recurso centrados verticalmente en el espacio disponible */}
+                  <div className="flex-1 flex flex-col justify-center gap-3 my-auto">
+                    {/* DIV 1: PREGUNTA */}
+                    <div className="bg-surface rounded-3xl p-5 sm:p-6 shadow-sm flex items-center justify-center">
+                      <div className="text-lg sm:text-xl leading-snug font-bold text-center max-w-2xl">
+                        <MathRenderer text={currentQuestion.prompt_latex} />
+                      </div>
                     </div>
 
-                    {currentQuestion.visual_type === 'svg_geometry' && (
-                      <GeometrySvg payload={currentQuestion.visual_payload} />
-                    )}
-                    {(currentQuestion.visual_type === 'svg_stats' || currentQuestion.visual_type === 'table') && (
-                      <StatsVisual type={currentQuestion.visual_type} payload={currentQuestion.visual_payload} />
+                    {/* DIV 2: RECURSO VISUAL (solo se renderiza si existe recurso) */}
+                    {hasVisualResource && (
+                      <div className="bg-surface rounded-3xl p-3 sm:p-4 shadow-sm flex flex-col items-center justify-center">
+                        <div className="w-full">
+                          <CustomVisualRenderer
+                            type={currentQuestion.visual_type}
+                            payload={currentQuestion.visual_payload}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
 
-                  {hasMultipleChoice ? (
-                    <div
-                      className={
-                        areShortOptions
-                          ? 'flex flex-wrap justify-center gap-2.5 pt-2'
-                          : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2'
-                      }
-                    >
-                      {currentQuestion.options.map((opt) => {
-                        const isSelected = selected === opt.id;
-                        const isRight = opt.id === currentQuestion.correct_option;
-
-                        let optionStyle = 'hover:bg-th-subtle bg-bg text-text';
-                        if (submitted) {
-                          if (isRight) {
-                            optionStyle =
-                              'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500';
-                          } else if (isSelected && !isRight) {
-                            optionStyle =
-                              'bg-rose-500/20 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500';
-                          }
-                        } else if (isSelected) {
-                          optionStyle = 'bg-primary-soft text-primary ring-1 ring-primary';
+                  {/* DIV 3: OPCIONES ALINEADAS EN LA PARTE INFERIOR (justo encima del botón Comprobar) */}
+                  <div className="mt-auto pt-1 shrink-0">
+                    {hasMultipleChoice ? (
+                      <div
+                        className={
+                          areShortOptions
+                            ? 'flex flex-wrap justify-center gap-2.5'
+                            : 'grid grid-cols-1 sm:grid-cols-2 gap-2.5'
                         }
+                      >
+                        {currentQuestion.options.map((opt) => {
+                          const isSelected = selected === opt.id;
+                          const isRight = opt.id === currentQuestion.correct_option;
 
-                        return (
-                          <button
-                            key={opt.id}
-                            type="button"
-                            disabled={submitted}
-                            onClick={() => setSelected(opt.id)}
-                            className={`${
-                              areShortOptions ? 'w-auto px-4 py-3' : 'w-full px-4 py-3.5'
-                            } text-left rounded-2xl transition-all flex items-center gap-3 cursor-pointer ${optionStyle}`}
-                          >
-                            <span className="w-7 h-7 rounded-xl bg-surface font-black text-xs flex items-center justify-center shrink-0">
-                              {opt.id}
-                            </span>
-                            <span className="text-sm sm:text-base font-semibold leading-snug">
-                              <MathRenderer text={opt.text} />
-                            </span>
-                            {submitted && isRight && (
-                              <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 ml-1" />
-                            )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <div className="pt-2 flex flex-col items-center space-y-2">
-                      <label className="text-xs sm:text-sm font-bold text-muted text-center">
-                        Escribe el valor numérico exacto:
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        disabled={submitted}
-                        value={numericAnswer}
-                        onChange={(e) => setNumericAnswer(e.target.value)}
-                        placeholder="Ej: 12000"
-                        className="w-full max-w-xs px-4 py-3 rounded-2xl bg-bg focus:outline-none focus:ring-2 focus:ring-primary text-lg font-extrabold text-center tabular-nums"
-                      />
-                    </div>
-                  )}
+                          let optionStyle = 'bg-surface hover:bg-th-subtle text-text shadow-xs';
+                          if (submitted) {
+                            if (isRight) {
+                              optionStyle =
+                                'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500';
+                            } else if (isSelected && !isRight) {
+                              optionStyle =
+                                'bg-rose-500/20 text-rose-700 dark:text-rose-300 ring-1 ring-rose-500';
+                            }
+                          } else if (isSelected) {
+                            optionStyle = 'bg-primary-soft text-primary ring-1 ring-primary';
+                          }
+
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              disabled={submitted}
+                              onClick={() => setSelected(opt.id)}
+                              className={`${
+                                areShortOptions ? 'w-auto px-4 py-3' : 'w-full px-4 py-3'
+                              } text-left rounded-2xl transition-all flex items-center gap-3 cursor-pointer ${optionStyle}`}
+                            >
+                              <span className="w-7 h-7 rounded-xl bg-bg font-black text-xs flex items-center justify-center shrink-0">
+                                {opt.id}
+                              </span>
+                              <span className="text-sm sm:text-base font-semibold leading-snug">
+                                <MathRenderer text={opt.text} />
+                              </span>
+                              {submitted && isRight && (
+                                <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0 ml-1" />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="bg-surface rounded-2xl p-4 flex flex-col items-center space-y-2">
+                        <label className="text-xs font-bold text-muted text-center">
+                          Escribe el valor numérico exacto:
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          disabled={submitted}
+                          value={numericAnswer}
+                          onChange={(e) => setNumericAnswer(e.target.value)}
+                          placeholder="Ej: 12000"
+                          className="w-full max-w-xs px-4 py-2.5 rounded-xl bg-bg focus:outline-none focus:ring-2 focus:ring-primary text-lg font-extrabold text-center tabular-nums"
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : (
-                <div className="p-6 text-center bg-surface rounded-2xl text-sm text-muted">
+                <div className="my-auto p-6 text-center bg-surface rounded-2xl text-sm text-muted">
                   Ejecuta el script <code>seed_questions_60.sql</code> en Supabase para cargar los retos de este módulo.
                 </div>
               )}
@@ -542,10 +611,7 @@ export default function ModuleView() {
           </div>
         </main>
 
-        {/* DOCK INFERIOR:
-            - Antes de comprobar: botón único "Comprobar"
-            - Si acierta: fondo verde y el mismo botón dice "EXCELENTE · CONTINUAR"
-            - Si se equivoca: fondo rojo con mensaje de solución y botón dividido en 2: "Reintentar" y "Continuar" */}
+        {/* DOCK INFERIOR FIJO */}
         {!loading && !levelCompleted && !autonomyCard && currentQuestion && (
           <div
             key={dockAnimKey}
@@ -557,7 +623,7 @@ export default function ModuleView() {
                 : 'anim-error bg-rose-600 border-rose-500 text-white'
             }`}
           >
-            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3.5 space-y-2.5">
+            <div className="max-w-3xl mx-auto px-4 sm:px-6 py-3 space-y-2">
               {!submitted ? (
                 <button
                   type="button"
@@ -568,13 +634,11 @@ export default function ModuleView() {
                   Comprobar
                 </button>
               ) : isCurrentCorrect ? (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <CheckCircle2 className="w-6 h-6 text-white shrink-0" />
                     <div className="min-w-0">
-                      <p className="font-black text-sm sm:text-base">
-                        ¡Excelente! (+15 XP)
-                      </p>
+                      <p className="font-black text-sm sm:text-base">¡Excelente! (+15 XP)</p>
                       {currentQuestion.explanation_latex && (
                         <p className="text-xs text-white/90 line-clamp-1">
                           <MathRenderer text={currentQuestion.explanation_latex} />
@@ -583,25 +647,26 @@ export default function ModuleView() {
                     </div>
                   </div>
 
-                  {/* El botón de comprobar se convierte directamente en Continuar verde */}
                   <button
                     type="button"
                     onClick={handleNextStep}
-                    className="w-full sm:w-auto py-3 px-6 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer transition-colors shrink-0"
+                    className="w-full sm:w-auto py-3 px-6 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
                   >
                     <span>
-                      {currentIndex + 1 >= questions.length ? 'Excelente · Finalizar' : 'Excelente · Continuar'}
+                      {currentIndex + 1 >= questions.length
+                        ? 'Excelente · Finalizar'
+                        : 'Excelente · Continuar'}
                     </span>
                     <ArrowRight className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div className="flex items-start gap-2.5 min-w-0">
                     <Sparkles className="w-6 h-6 text-white shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <p className="font-black text-sm">
-                        Respuesta correcta: {currentQuestion.correct_option}
+                        Solución correcta: {currentQuestion.correct_option}
                       </p>
                       {currentQuestion.explanation_latex && (
                         <p className="text-xs text-white/95 line-clamp-2 mt-0.5">
@@ -611,12 +676,11 @@ export default function ModuleView() {
                     </div>
                   </div>
 
-                  {/* Botón dividido en 2 acciones: Reintentar y Continuar */}
                   <div className="grid grid-cols-2 gap-2 w-full sm:w-auto shrink-0">
                     <button
                       type="button"
                       onClick={handleRetrySame}
-                      className="py-3 px-4 rounded-2xl bg-black/25 hover:bg-black/35 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                      className="py-3 px-4 rounded-2xl bg-black/25 hover:bg-black/35 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <RotateCcw className="w-3.5 h-3.5" />
                       <span>Reintentar</span>
@@ -625,7 +689,7 @@ export default function ModuleView() {
                     <button
                       type="button"
                       onClick={handleNextStep}
-                      className="py-3 px-4 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-colors"
+                      className="py-3 px-4 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                     >
                       <span>{currentIndex + 1 >= questions.length ? 'Finalizar' : 'Continuar'}</span>
                       <ArrowRight className="w-3.5 h-3.5" />

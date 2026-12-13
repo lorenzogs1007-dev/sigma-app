@@ -8,6 +8,8 @@ import {
   FileSpreadsheet,
   Pencil,
   Trash2,
+  Copy,
+  Upload,
   CheckCircle2,
   Search,
   ShieldAlert,
@@ -16,6 +18,7 @@ import {
   ToggleLeft,
   ToggleRight,
   Clock,
+  Sliders,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -23,6 +26,53 @@ import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
 import ModalPortal from '../components/layout/ModalPortal';
 import MathRenderer from '../components/math/MathRenderer';
+import CustomVisualRenderer from '../components/math/CustomVisualRenderer';
+
+const SAMPLE_IMPORT_JSON = JSON.stringify(
+  [
+    {
+      module_id: 1,
+      competency: 'Interpretación y Representación',
+      difficulty: 1,
+      variant_group: 'M1-D1-G99',
+      variant_label: 'A',
+      prompt_latex: 'Un artículo cuesta $\\$40.000$ y tiene $15\\%$ de descuento. ¿Cuánto dinero se descuenta?',
+      visual_type: 'none',
+      visual_payload: {},
+      options: [
+        { id: 'A', text: '$6.000' },
+        { id: 'B', text: '$34.000' },
+        { id: 'C', text: '$15.000' },
+        { id: 'D', text: '$4.000' },
+      ],
+      correct_option: 'A',
+      explanation_latex: '$40.000 \\times 0,15 = 6.000$.',
+    },
+    {
+      module_id: 4,
+      competency: 'Formulación y Ejecución',
+      difficulty: 2,
+      variant_group: 'M4-D2-G99',
+      variant_label: 'A',
+      prompt_latex: 'Calcula el área del rectángulo mostrado en la figura.',
+      visual_type: 'custom_svg',
+      visual_payload: {
+        svg: '<svg viewBox="0 0 220 110"><rect x="30" y="20" width="160" height="70" fill="#7544df22" stroke="#7544df" stroke-width="3"/><text x="110" y="15" text-anchor="middle" font-size="12" fill="currentColor">8 m</text><text x="196" y="60" font-size="12" fill="currentColor">5 m</text></svg>',
+        caption: 'Rectángulo de 8 m por 5 m',
+      },
+      options: [
+        { id: 'A', text: '13 m²' },
+        { id: 'B', text: '26 m²' },
+        { id: 'C', text: '40 m²' },
+        { id: 'D', text: '80 m²' },
+      ],
+      correct_option: 'C',
+      explanation_latex: '$A = 8 \\times 5 = 40\\text{ m}^2$.',
+    },
+  ],
+  null,
+  2
+);
 
 export default function AdminPanel() {
   const { user, profile } = useAuth();
@@ -37,6 +87,8 @@ export default function AdminPanel() {
   const [autonomyRows, setAutonomyRows] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
+  const [passingThreshold, setPassingThreshold] = useState(80);
+  const [savingThreshold, setSavingThreshold] = useState(false);
   const [togglingReg, setTogglingReg] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -45,13 +97,22 @@ export default function AdminPanel() {
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [bankModuleFilter, setBankModuleFilter] = useState('all');
 
+  // Modal Crear / Editar / Duplicar Pregunta con Recurso Visual
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [moduleId, setModuleId] = useState(1);
   const [competency, setCompetency] = useState('Interpretación y Representación');
   const [difficulty, setDifficulty] = useState(1);
+  const [variantGroup, setVariantGroup] = useState('');
+  const [variantLabel, setVariantLabel] = useState('A');
   const [promptLatex, setPromptLatex] = useState('');
   const [visualType, setVisualType] = useState('none');
+  const [visualUrl, setVisualUrl] = useState('');
+  const [visualSvg, setVisualSvg] = useState('');
+  const [visualHtml, setVisualHtml] = useState('');
+  const [visualCss, setVisualCss] = useState('');
+  const [visualCaption, setVisualCaption] = useState('');
+  const [visualJsonRaw, setVisualJsonRaw] = useState('{}');
   const [optA, setOptA] = useState('');
   const [optB, setOptB] = useState('');
   const [optC, setOptC] = useState('');
@@ -61,6 +122,13 @@ export default function AdminPanel() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
 
+  // Modal Importar JSON
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importJsonText, setImportJsonText] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [importFeedback, setImportFeedback] = useState('');
+
+  // Modal Crear Usuario
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -84,14 +152,16 @@ export default function AdminPanel() {
       { data: prog },
       { data: autoData },
       { data: regSetting },
+      { data: passSetting },
       { data: logs },
     ] = await Promise.all([
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('modules').select('*').order('order_index'),
-      supabase.from('questions').select('*').order('module_id').order('created_at', { ascending: true }),
+      supabase.from('questions').select('*').order('module_id').order('variant_group').order('created_at', { ascending: true }),
       supabase.from('student_progress').select('*').order('answered_at', { ascending: false }).limit(2000),
       supabase.from('autonomy_responses').select('*').order('created_at', { ascending: false }).limit(1500),
       supabase.from('app_settings').select('value').eq('key', 'registration_enabled').maybeSingle(),
+      supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
       isAdmin
         ? supabase.from('audit_logs').select('*').order('created_at', { ascending: false }).limit(100)
         : Promise.resolve({ data: [] }),
@@ -104,6 +174,9 @@ export default function AdminPanel() {
     setAutonomyRows(autoData || []);
     if (regSetting?.value && typeof regSetting.value.enabled === 'boolean') {
       setRegistrationEnabled(regSetting.value.enabled);
+    }
+    if (passSetting?.value?.percent) {
+      setPassingThreshold(Number(passSetting.value.percent));
     }
     setAuditLogs(logs || []);
     setLoading(false);
@@ -122,6 +195,24 @@ export default function AdminPanel() {
       </SidebarShell>
     );
   }
+
+  const handleSaveThreshold = async () => {
+    if (!supabase) return;
+    setSavingThreshold(true);
+    const cleanPct = Math.min(100, Math.max(10, Number(passingThreshold) || 80));
+    setPassingThreshold(cleanPct);
+    const { error } = await supabase
+      .from('app_settings')
+      .upsert({
+        key: 'passing_threshold',
+        value: { percent: cleanPct },
+        updated_at: new Date().toISOString(),
+      });
+    setSavingThreshold(false);
+    if (error) {
+      alert('No se pudo guardar el umbral: ' + error.message);
+    }
+  };
 
   const handleToggleRegistration = async () => {
     if (!supabase || !isAdmin || togglingReg) return;
@@ -186,13 +277,51 @@ export default function AdminPanel() {
     }
   };
 
+  const populateQuestionForm = (q, asDuplicate = false) => {
+    setEditingId(asDuplicate ? null : q.id);
+    setModuleId(q.module_id);
+    setCompetency(q.competency || 'Interpretación y Representación');
+    setDifficulty(q.difficulty || 1);
+    const baseGroup = q.variant_group || `M${q.module_id}-D${q.difficulty || 1}-G${Date.now().toString().slice(-3)}`;
+    setVariantGroup(baseGroup);
+    setVariantLabel(asDuplicate ? (q.variant_label === 'A' ? 'B' : 'C') : q.variant_label || 'A');
+    setPromptLatex(q.prompt_latex || '');
+    const vType = q.visual_type || 'none';
+    const vPay = q.visual_payload || {};
+    setVisualType(vType);
+    setVisualUrl(vPay.url || '');
+    setVisualSvg(vPay.svg || '');
+    setVisualHtml(vPay.html || '');
+    setVisualCss(vPay.css || '');
+    setVisualCaption(vPay.caption || '');
+    setVisualJsonRaw(JSON.stringify(vPay, null, 2));
+
+    const opts = q.options || [];
+    setOptA(opts.find((o) => o.id === 'A')?.text || opts[0]?.text || '');
+    setOptB(opts.find((o) => o.id === 'B')?.text || opts[1]?.text || '');
+    setOptC(opts.find((o) => o.id === 'C')?.text || opts[2]?.text || '');
+    setOptD(opts.find((o) => o.id === 'D')?.text || opts[3]?.text || '');
+    setCorrectOption(q.correct_option || 'A');
+    setExplanation(q.explanation_latex || '');
+    setFeedback(asDuplicate ? 'Duplicada como nueva variante. Ajusta los valores y guarda.' : '');
+    setIsModalOpen(true);
+  };
+
   const openCreateModal = () => {
     setEditingId(null);
     setModuleId(1);
     setCompetency('Interpretación y Representación');
     setDifficulty(1);
+    setVariantGroup(`M1-D1-G${questions.length + 1}`);
+    setVariantLabel('A');
     setPromptLatex('');
     setVisualType('none');
+    setVisualUrl('');
+    setVisualSvg('');
+    setVisualHtml('');
+    setVisualCss('');
+    setVisualCaption('');
+    setVisualJsonRaw('{}');
     setOptA('');
     setOptB('');
     setOptC('');
@@ -203,22 +332,22 @@ export default function AdminPanel() {
     setIsModalOpen(true);
   };
 
-  const openEditModal = (q) => {
-    setEditingId(q.id);
-    setModuleId(q.module_id);
-    setCompetency(q.competency || 'Interpretación y Representación');
-    setDifficulty(q.difficulty || 1);
-    setPromptLatex(q.prompt_latex || '');
-    setVisualType(q.visual_type || 'none');
-    const opts = q.options || [];
-    setOptA(opts.find((o) => o.id === 'A')?.text || opts[0]?.text || '');
-    setOptB(opts.find((o) => o.id === 'B')?.text || opts[1]?.text || '');
-    setOptC(opts.find((o) => o.id === 'C')?.text || opts[2]?.text || '');
-    setOptD(opts.find((o) => o.id === 'D')?.text || opts[3]?.text || '');
-    setCorrectOption(q.correct_option || 'A');
-    setExplanation(q.explanation_latex || '');
-    setFeedback('');
-    setIsModalOpen(true);
+  const buildVisualPayload = () => {
+    if (visualType === 'none') return {};
+    if (visualType === 'image_url') {
+      return { url: visualUrl.trim(), caption: visualCaption.trim() };
+    }
+    if (visualType === 'custom_svg') {
+      return { svg: visualSvg, caption: visualCaption.trim() };
+    }
+    if (visualType === 'custom_html') {
+      return { html: visualHtml, css: visualCss, caption: visualCaption.trim() };
+    }
+    try {
+      return JSON.parse(visualJsonRaw || '{}');
+    } catch {
+      return {};
+    }
   };
 
   const handleSaveQuestion = async (e) => {
@@ -231,8 +360,11 @@ export default function AdminPanel() {
       module_id: Number(moduleId),
       competency,
       difficulty: Number(difficulty),
+      variant_group: variantGroup.trim() || `M${moduleId}-D${difficulty}-G${Date.now().toString().slice(-3)}`,
+      variant_label: variantLabel.trim() || 'A',
       prompt_latex: promptLatex,
       visual_type: visualType,
+      visual_payload: buildVisualPayload(),
       options: optA.trim()
         ? [
             { id: 'A', text: optA },
@@ -247,19 +379,61 @@ export default function AdminPanel() {
 
     const { error } = editingId
       ? await supabase.from('questions').update(payload).eq('id', editingId)
-      : await supabase.from('questions').insert({ ...payload, visual_payload: {} });
+      : await supabase.from('questions').insert(payload);
 
     setSaving(false);
 
     if (error) {
       setFeedback(`Error: ${error.message}`);
     } else {
-      setFeedback(editingId ? 'Pregunta actualizada.' : 'Pregunta creada en el banco.');
+      setFeedback(editingId ? 'Pregunta actualizada.' : 'Variante guardada en el banco.');
       await loadAllAdminData();
       setTimeout(() => {
         setIsModalOpen(false);
         setFeedback('');
       }, 700);
+    }
+  };
+
+  const handleImportJsonSubmit = async (e) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setImporting(true);
+    setImportFeedback('');
+
+    try {
+      const parsed = JSON.parse(importJsonText);
+      const list = Array.isArray(parsed) ? parsed : [parsed];
+      if (list.length === 0) throw new Error('El arreglo JSON está vacío.');
+
+      const rowsToInsert = list.map((item, idx) => ({
+        module_id: Number(item.module_id || 1),
+        competency: item.competency || 'Interpretación y Representación',
+        difficulty: Number(item.difficulty || 1),
+        variant_group: item.variant_group || `IMP-M${item.module_id || 1}-${idx + 1}`,
+        variant_label: item.variant_label || 'A',
+        prompt_latex: item.prompt_latex || '',
+        visual_type: item.visual_type || 'none',
+        visual_payload: item.visual_payload || {},
+        options: Array.isArray(item.options) ? item.options : [],
+        correct_option: String(item.correct_option || 'A'),
+        explanation_latex: item.explanation_latex || '',
+      }));
+
+      const { error } = await supabase.from('questions').insert(rowsToInsert);
+      if (error) throw error;
+
+      setImportFeedback(`✓ Se importaron ${rowsToInsert.length} preguntas correctamente.`);
+      setImportJsonText('');
+      await loadAllAdminData();
+      setTimeout(() => {
+        setIsImportOpen(false);
+        setImportFeedback('');
+      }, 1000);
+    } catch (err) {
+      setImportFeedback(`Error al importar JSON: ${err.message}`);
+    } finally {
+      setImporting(false);
     }
   };
 
@@ -308,6 +482,7 @@ export default function AdminPanel() {
     .map((u) => {
       const rows = filteredProgress.filter((r) => r.user_id === u.id);
       const firstAttempts = rows.filter((r) => (r.attempt_kind || 'first') === 'first');
+      const firstCorrect = firstAttempts.filter((r) => r.is_correct).length;
       const retries = rows.filter((r) => r.attempt_kind === 'retry');
       const correct = rows.filter((r) => r.is_correct).length;
       const totalSeconds = rows.reduce((acc, r) => acc + (Number(r.time_spent_seconds) || 0), 0);
@@ -315,26 +490,26 @@ export default function AdminPanel() {
       const completedModules = [1, 2, 3, 4, 5].filter(
         (mId) => rows.some((r) => r.module_id === mId && r.is_correct)
       ).length;
-      const pct = rows.length > 0 ? Number(((correct / rows.length) * 100).toFixed(1)) : 0;
+      const firstTryPct =
+        firstAttempts.length > 0 ? Number(((firstCorrect / firstAttempts.length) * 100).toFixed(1)) : 0;
 
       return {
         ...u,
         attempts: rows.length,
         firstCount: firstAttempts.length,
+        firstCorrect,
+        firstTryPct,
         retryCount: retries.length,
         correct,
-        accuracy: pct,
         totalSeconds,
         avgSeconds,
         completedModules,
       };
     });
 
-  // Exportación real a archivo Excel (.xlsx) con 3 hojas estructuradas para investigación
   const exportExcelWorkbook = () => {
     const wb = XLSX.utils.book_new();
 
-    // Hoja 1: Consolidado de Avance y Tiempos por Estudiante
     const sheet1Data = studentSummaries.map((s) => ({
       Estudiante: s.full_name,
       Usuario_Correo: s.email,
@@ -343,18 +518,16 @@ export default function AdminPanel() {
       Rol: s.role,
       Niveles_Completados: `${s.completedModules} de 5`,
       Puntaje_XP: s.xp,
-      Total_Intentos: s.attempts,
-      Primer_Intento: s.firstCount,
+      Primer_Intento_Total: s.firstCount,
+      Primer_Intento_Aciertos: s.firstCorrect,
+      Precision_Sin_Repeticion_Pct: s.firstTryPct,
+      Cumple_Umbral_Aprobacion: s.firstTryPct >= passingThreshold ? 'Sí' : 'No',
       Reintentos: s.retryCount,
-      Aciertos: s.correct,
-      Precision_Porcentaje: s.accuracy,
       Tiempo_Total_Segundos: s.totalSeconds,
       Tiempo_Promedio_Por_Reto_Seg: s.avgSeconds,
     }));
-    const ws1 = XLSX.utils.json_to_sheet(sheet1Data);
-    XLSX.utils.book_append_sheet(wb, ws1, 'Consolidado_Avance');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'Consolidado_Avance');
 
-    // Hoja 2: Detalle de cada Intento y Tiempo
     const sheet2Data = filteredProgress.map((r) => {
       const st = profileMap[r.user_id] || {};
       return {
@@ -370,10 +543,8 @@ export default function AdminPanel() {
         Tiempo_Invertido_Seg: r.time_spent_seconds || 0,
       };
     });
-    const ws2 = XLSX.utils.json_to_sheet(sheet2Data);
-    XLSX.utils.book_append_sheet(wb, ws2, 'Detalle_Intentos_Tiempos');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2Data), 'Detalle_Intentos_Tiempos');
 
-    // Hoja 3: Evidencias de Aprendizaje Autónomo (Anexo A)
     const sheet3Data = autonomyRows.map((a) => {
       const st = profileMap[a.user_id] || {};
       return {
@@ -386,11 +557,9 @@ export default function AdminPanel() {
         Decision_Estudiante: a.selected_option_label,
       };
     });
-    const ws3 = XLSX.utils.json_to_sheet(sheet3Data);
-    XLSX.utils.book_append_sheet(wb, ws3, 'Aprendizaje_Autonomo');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet3Data), 'Aprendizaje_Autonomo');
 
-    const fileName = `SIGMA_Resultados_Investigacion_${new Date().toISOString().slice(0, 10)}.xlsx`;
-    XLSX.writeFile(wb, fileName);
+    XLSX.writeFile(wb, `SIGMA_Resultados_${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const filteredQuestions = questions.filter((q) =>
@@ -404,14 +573,14 @@ export default function AdminPanel() {
           <div>
             <h1 className="text-lg sm:text-xl font-black">Panel Docente e Investigación</h1>
             <p className="text-xs text-muted">
-              Avance por niveles, medición de tiempos, autonomía (Anexo A) y exportación a Excel.
+              Banco de variantes isomórficas, recursos visuales, umbral de aprobación y analítica.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={exportExcelWorkbook}
-              className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
               <FileSpreadsheet className="w-4 h-4" />
               Exportar Excel (.xlsx)
@@ -429,6 +598,17 @@ export default function AdminPanel() {
             </button>
             <button
               type="button"
+              onClick={() => {
+                setImportFeedback('');
+                setIsImportOpen(true);
+              }}
+              className="px-3.5 py-2.5 rounded-xl bg-surface hover:bg-th-subtle border border-border text-text text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Upload className="w-4 h-4 text-primary" />
+              Importar JSON
+            </button>
+            <button
+              type="button"
               onClick={openCreateModal}
               className="px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm cursor-pointer"
             >
@@ -438,11 +618,45 @@ export default function AdminPanel() {
           </div>
         </div>
 
+        {/* Configuración rápida de umbral de aprobación sin repetición */}
+        <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2.5">
+            <Sliders className="w-4 h-4 text-primary shrink-0" />
+            <div>
+              <p className="font-extrabold">Requisito para aprobar cada nivel (aciertos sin repetición)</p>
+              <p className="text-muted">
+                Porcentaje mínimo de ítems resueltos correctamente en el primer intento para superar el nivel.
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 self-start sm:self-center">
+            <input
+              type="number"
+              min={10}
+              max={100}
+              step={5}
+              value={passingThreshold}
+              onChange={(e) => setPassingThreshold(e.target.value)}
+              className="w-20 px-3 py-2 rounded-xl bg-bg border border-border font-black text-center tabular-nums"
+            />
+            <span className="font-bold">%</span>
+            <button
+              type="button"
+              disabled={savingThreshold}
+              onClick={handleSaveThreshold}
+              className="px-3.5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white font-extrabold cursor-pointer"
+            >
+              {savingThreshold ? 'Guardando...' : 'Aplicar'}
+            </button>
+          </div>
+        </div>
+
+        {/* Pestañas */}
         <div className="flex flex-wrap gap-2 border-b border-border pb-2.5 text-xs">
           <button
             type="button"
             onClick={() => setActiveTab('resultados')}
-            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'resultados'
                 ? 'bg-primary text-white'
                 : 'bg-surface border border-border text-muted hover:text-text'
@@ -454,8 +668,21 @@ export default function AdminPanel() {
 
           <button
             type="button"
+            onClick={() => setActiveTab('banco')}
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'banco'
+                ? 'bg-primary text-white'
+                : 'bg-surface border border-border text-muted hover:text-text'
+            }`}
+          >
+            <FileQuestion className="w-4 h-4" />
+            Banco y Variantes ({questions.length})
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('autonomia')}
-            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'autonomia'
                 ? 'bg-primary text-white'
                 : 'bg-surface border border-border text-muted hover:text-text'
@@ -467,21 +694,8 @@ export default function AdminPanel() {
 
           <button
             type="button"
-            onClick={() => setActiveTab('banco')}
-            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors ${
-              activeTab === 'banco'
-                ? 'bg-primary text-white'
-                : 'bg-surface border border-border text-muted hover:text-text'
-            }`}
-          >
-            <FileQuestion className="w-4 h-4" />
-            Banco ({questions.length})
-          </button>
-
-          <button
-            type="button"
             onClick={() => setActiveTab('usuarios')}
-            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors ${
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
               activeTab === 'usuarios'
                 ? 'bg-primary text-white'
                 : 'bg-surface border border-border text-muted hover:text-text'
@@ -495,7 +709,7 @@ export default function AdminPanel() {
             <button
               type="button"
               onClick={() => setActiveTab('auditoria')}
-              className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors ${
+              className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
                 activeTab === 'auditoria'
                   ? 'bg-primary text-white'
                   : 'bg-surface border border-border text-muted hover:text-text'
@@ -560,15 +774,16 @@ export default function AdminPanel() {
                     <tr>
                       <th className="px-4 py-3">Participante</th>
                       <th className="px-4 py-3">Avance Ruta</th>
-                      <th className="px-4 py-3 text-right">1er Intento / Reint.</th>
-                      <th className="px-4 py-3 text-right">Precisión</th>
-                      <th className="px-4 py-3 text-right">Tiempo Total (Prom.)</th>
+                      <th className="px-4 py-3 text-right">Sin Repetición (Meta {passingThreshold}%)</th>
+                      <th className="px-4 py-3 text-right">Reintentos</th>
+                      <th className="px-4 py-3 text-right">Tiempo Total</th>
                       <th className="px-4 py-3 text-right">XP</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {studentSummaries.map((st) => {
                       const routePct = Math.round((st.completedModules / 5) * 100);
+                      const meetsGoal = st.firstTryPct >= passingThreshold;
                       return (
                         <tr key={st.id} className="hover:bg-th-subtle/50">
                           <td className="px-4 py-2.5">
@@ -587,12 +802,12 @@ export default function AdminPanel() {
                               />
                             </div>
                           </td>
-                          <td className="px-4 py-2.5 text-right font-semibold">
-                            {st.firstCount} / {st.retryCount}
-                          </td>
                           <td className="px-4 py-2.5 text-right font-bold">
-                            {st.correct}/{st.attempts} ({st.accuracy}%)
+                            <span className={meetsGoal ? 'text-emerald-500' : 'text-amber-500'}>
+                              {st.firstCorrect}/{st.firstCount} ({st.firstTryPct}%)
+                            </span>
                           </td>
+                          <td className="px-4 py-2.5 text-right font-semibold">{st.retryCount}</td>
                           <td className="px-4 py-2.5 text-right font-semibold text-muted">
                             <span className="inline-flex items-center gap-1">
                               <Clock className="w-3 h-3 text-primary" />
@@ -603,6 +818,89 @@ export default function AdminPanel() {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === 'banco' ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <select
+                value={bankModuleFilter}
+                onChange={(e) => setBankModuleFilter(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-surface border border-border font-semibold"
+              >
+                <option value="all">Todos los módulos ({questions.length} ítems)</option>
+                {modules.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} · {m.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto max-h-[60vh]">
+                <table className="w-full text-xs text-left border-collapse tabular-nums">
+                  <thead className="bg-th-subtle text-text font-bold border-b border-border sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3">Mód.</th>
+                      <th className="px-4 py-3">Grupo / Variante</th>
+                      <th className="px-4 py-3">Enunciado</th>
+                      <th className="px-4 py-3">Recurso</th>
+                      <th className="px-4 py-3 text-center">Resp.</th>
+                      <th className="px-4 py-3 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredQuestions.map((q) => (
+                      <tr key={q.id} className="hover:bg-th-subtle/50">
+                        <td className="px-4 py-2.5 font-bold whitespace-nowrap">M{q.module_id}</td>
+                        <td className="px-4 py-2.5 whitespace-nowrap">
+                          <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary font-extrabold text-[11px]">
+                            {q.variant_group || 'Sin grupo'} · Var. {q.variant_label || 'A'}
+                          </span>
+                        </td>
+                        <td className="px-4 py-2.5 max-w-md">
+                          <div className="line-clamp-2">
+                            <MathRenderer text={q.prompt_latex} />
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-muted whitespace-nowrap">{q.visual_type}</td>
+                        <td className="px-4 py-2.5 text-center font-black text-emerald-500">
+                          {q.correct_option}
+                        </td>
+                        <td className="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
+                          <button
+                            type="button"
+                            onClick={() => populateQuestionForm(q, true)}
+                            title="Duplicar como nueva variante"
+                            className="p-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-500 inline-flex cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => populateQuestionForm(q, false)}
+                            title="Editar pregunta"
+                            className="p-1.5 rounded-lg bg-th-subtle hover:bg-primary-soft text-primary inline-flex cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          {isAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteQuestion(q.id)}
+                              title="Eliminar pregunta"
+                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 inline-flex cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
@@ -645,75 +943,6 @@ export default function AdminPanel() {
                   )}
                 </tbody>
               </table>
-            </div>
-          </div>
-        ) : activeTab === 'banco' ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3 text-xs">
-              <select
-                value={bankModuleFilter}
-                onChange={(e) => setBankModuleFilter(e.target.value)}
-                className="px-3 py-2 rounded-xl bg-surface border border-border font-semibold"
-              >
-                <option value="all">Todos los módulos ({questions.length} ítems)</option>
-                {modules.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.code} · {m.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="bg-surface border border-border rounded-2xl overflow-hidden">
-              <div className="overflow-x-auto max-h-[60vh]">
-                <table className="w-full text-xs text-left border-collapse tabular-nums">
-                  <thead className="bg-th-subtle text-text font-bold border-b border-border sticky top-0">
-                    <tr>
-                      <th className="px-4 py-3">Mód.</th>
-                      <th className="px-4 py-3">Enunciado</th>
-                      <th className="px-4 py-3">Recurso</th>
-                      <th className="px-4 py-3 text-center">Resp.</th>
-                      <th className="px-4 py-3 text-right">Acciones</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border">
-                    {filteredQuestions.map((q) => (
-                      <tr key={q.id} className="hover:bg-th-subtle/50">
-                        <td className="px-4 py-2.5 font-bold whitespace-nowrap">M{q.module_id}</td>
-                        <td className="px-4 py-2.5 max-w-md">
-                          <div className="line-clamp-2">
-                            <MathRenderer text={q.prompt_latex} />
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-muted whitespace-nowrap">{q.visual_type}</td>
-                        <td className="px-4 py-2.5 text-center font-black text-emerald-500">
-                          {q.correct_option}
-                        </td>
-                        <td className="px-4 py-2.5 text-right whitespace-nowrap space-x-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(q)}
-                            title="Editar pregunta"
-                            className="p-1.5 rounded-lg bg-th-subtle hover:bg-primary-soft text-primary inline-flex"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                          </button>
-                          {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteQuestion(q.id)}
-                              title="Eliminar pregunta"
-                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 inline-flex"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
             </div>
           </div>
         ) : activeTab === 'usuarios' ? (
@@ -829,12 +1058,12 @@ export default function AdminPanel() {
         )}
       </main>
 
-      {/* Modal Portal para Crear / Editar Pregunta */}
+      {/* MODAL CREAR / EDITAR / DUPLICAR PREGUNTA CON EDITOR DE RECURSO VISUAL */}
       <ModalPortal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">
             <FileQuestion className="w-4 h-4 text-primary" />
-            {editingId ? 'Editar Pregunta del Banco' : 'Crear Nueva Pregunta'}
+            {editingId ? 'Editar Pregunta del Banco' : 'Crear / Duplicar Variante'}
           </span>
           <button onClick={() => setIsModalOpen(false)} className="p-1 rounded hover:bg-surface">
             <X className="w-4 h-4" />
@@ -849,7 +1078,7 @@ export default function AdminPanel() {
             </div>
           )}
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="block font-semibold mb-1">Módulo</label>
               <select
@@ -865,50 +1094,143 @@ export default function AdminPanel() {
               </select>
             </div>
             <div>
+              <label className="block font-semibold mb-1">Grupo Isomórfico</label>
+              <input
+                type="text"
+                value={variantGroup}
+                onChange={(e) => setVariantGroup(e.target.value)}
+                placeholder="ej. M1-D1-G1"
+                className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Variante (A/B/C)</label>
+              <input
+                type="text"
+                value={variantLabel}
+                onChange={(e) => setVariantLabel(e.target.value)}
+                placeholder="A"
+                className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block font-semibold mb-1">Competencia Saber 11°</label>
+              <select
+                value={competency}
+                onChange={(e) => setCompetency(e.target.value)}
+                className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
+              >
+                <option value="Interpretación y Representación">Interpretación y Representación</option>
+                <option value="Formulación y Ejecución">Formulación y Ejecución</option>
+                <option value="Argumentación">Argumentación</option>
+              </select>
+            </div>
+            <div>
               <label className="block font-semibold mb-1">Recurso Visual</label>
               <select
                 value={visualType}
                 onChange={(e) => setVisualType(e.target.value)}
                 className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
               >
-                <option value="none">Texto / LaTeX</option>
-                <option value="svg_geometry">Geometría SVG</option>
-                <option value="svg_stats">Gráfica SVG</option>
-                <option value="table">Tabla</option>
-              </select>
-            </div>
-            <div>
-              <label className="block font-semibold mb-1">Dificultad</label>
-              <select
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value)}
-                className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
-              >
-                <option value={1}>1 · Reconocer</option>
-                <option value={2}>2 · Aplicar</option>
-                <option value={3}>3 · Justificar</option>
+                <option value="none">Ninguno (Solo texto/LaTeX)</option>
+                <option value="image_url">Imagen por URL</option>
+                <option value="custom_svg">Código SVG personalizado</option>
+                <option value="custom_html">HTML + CSS personalizado</option>
+                <option value="svg_geometry">Geometría SVG (JSON)</option>
+                <option value="svg_stats">Gráfica SVG (JSON)</option>
+                <option value="table">Tabla (JSON)</option>
               </select>
             </div>
           </div>
 
-          <div>
-            <label className="block font-semibold mb-1">Competencia Saber 11°</label>
-            <select
-              value={competency}
-              onChange={(e) => setCompetency(e.target.value)}
-              className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
-            >
-              <option value="Interpretación y Representación">Interpretación y Representación</option>
-              <option value="Formulación y Ejecución">Formulación y Ejecución</option>
-              <option value="Argumentación">Argumentación</option>
-            </select>
-          </div>
+          {/* Campos dinámicos para editar/agregar el recurso visual */}
+          {visualType === 'image_url' && (
+            <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
+              <label className="block font-bold text-primary">URL de la Imagen</label>
+              <input
+                type="url"
+                value={visualUrl}
+                onChange={(e) => setVisualUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border"
+              />
+              <input
+                type="text"
+                value={visualCaption}
+                onChange={(e) => setVisualCaption(e.target.value)}
+                placeholder="Pie de figura opcional"
+                className="w-full px-3 py-1.5 rounded-lg bg-surface border border-border"
+              />
+            </div>
+          )}
+
+          {visualType === 'custom_svg' && (
+            <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
+              <label className="block font-bold text-primary">Código SVG (&lt;svg ...&gt;...&lt;/svg&gt;)</label>
+              <textarea
+                rows={3}
+                value={visualSvg}
+                onChange={(e) => setVisualSvg(e.target.value)}
+                placeholder='<svg viewBox="0 0 200 100">...</svg>'
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border font-mono text-[11px]"
+              />
+              <input
+                type="text"
+                value={visualCaption}
+                onChange={(e) => setVisualCaption(e.target.value)}
+                placeholder="Pie de figura opcional"
+                className="w-full px-3 py-1.5 rounded-lg bg-surface border border-border"
+              />
+            </div>
+          )}
+
+          {visualType === 'custom_html' && (
+            <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
+              <label className="block font-bold text-primary">HTML y CSS del Recurso</label>
+              <textarea
+                rows={3}
+                value={visualHtml}
+                onChange={(e) => setVisualHtml(e.target.value)}
+                placeholder='<div class="card-recurso">...</div>'
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border font-mono text-[11px]"
+              />
+              <textarea
+                rows={2}
+                value={visualCss}
+                onChange={(e) => setVisualCss(e.target.value)}
+                placeholder=".card-recurso { padding: 12px; border-radius: 8px; }"
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border font-mono text-[11px]"
+              />
+            </div>
+          )}
+
+          {(visualType === 'svg_geometry' || visualType === 'svg_stats' || visualType === 'table') && (
+            <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
+              <label className="block font-bold text-primary">Configuración JSON del Recurso</label>
+              <textarea
+                rows={3}
+                value={visualJsonRaw}
+                onChange={(e) => setVisualJsonRaw(e.target.value)}
+                className="w-full px-3 py-2 rounded-lg bg-surface border border-border font-mono text-[11px]"
+              />
+            </div>
+          )}
+
+          {visualType !== 'none' && (
+            <div className="border border-border rounded-xl p-2">
+              <p className="text-[10px] font-bold uppercase text-muted mb-1">Vista previa del recurso:</p>
+              <CustomVisualRenderer type={visualType} payload={buildVisualPayload()} />
+            </div>
+          )}
 
           <div>
             <label className="block font-semibold mb-1">Enunciado (usa $...$ para LaTeX)</label>
             <textarea
               required
-              rows={3}
+              rows={2}
               value={promptLatex}
               onChange={(e) => setPromptLatex(e.target.value)}
               placeholder="Ej: Si $x = 4$, calcula $3x + 5$..."
@@ -916,7 +1238,7 @@ export default function AdminPanel() {
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <input value={optA} onChange={(e) => setOptA(e.target.value)} placeholder="Opción A (vacío si es numérica)" className="px-3 py-2 rounded-lg bg-bg border border-border" />
             <input value={optB} onChange={(e) => setOptB(e.target.value)} placeholder="Opción B" className="px-3 py-2 rounded-lg bg-bg border border-border" />
             <input value={optC} onChange={(e) => setOptC(e.target.value)} placeholder="Opción C" className="px-3 py-2 rounded-lg bg-bg border border-border" />
@@ -925,12 +1247,11 @@ export default function AdminPanel() {
 
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="block font-semibold mb-1">Correcta (A/B/C/D o valor)</label>
+              <label className="block font-semibold mb-1">Correcta (A/B/C/D)</label>
               <input
                 required
                 value={correctOption}
                 onChange={(e) => setCorrectOption(e.target.value)}
-                placeholder="A o 12000"
                 className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
               />
             </div>
@@ -939,7 +1260,6 @@ export default function AdminPanel() {
               <input
                 value={explanation}
                 onChange={(e) => setExplanation(e.target.value)}
-                placeholder="Explicación paso a paso"
                 className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
               />
             </div>
@@ -949,14 +1269,72 @@ export default function AdminPanel() {
             <button type="button" onClick={() => setIsModalOpen(false)} className="px-3 py-2 rounded-lg border border-border">
               Cancelar
             </button>
-            <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold">
+            <button type="submit" disabled={saving} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold cursor-pointer">
               {saving ? 'Guardando...' : editingId ? 'Actualizar' : 'Guardar'}
             </button>
           </div>
         </form>
       </ModalPortal>
 
-      {/* Modal Portal para Crear Usuario Directamente desde Admin */}
+      {/* MODAL IMPORTAR PREGUNTAS DESDE JSON + EJEMPLO DE ESTRUCTURA */}
+      <ModalPortal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)}>
+        <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
+          <span className="font-bold text-sm flex items-center gap-1.5">
+            <Upload className="w-4 h-4 text-primary" />
+            Importar Preguntas desde JSON
+          </span>
+          <button onClick={() => setIsImportOpen(false)} className="p-1 rounded hover:bg-surface">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleImportJsonSubmit} className="p-5 space-y-3 overflow-y-auto text-xs">
+          {importFeedback && (
+            <div className="p-2.5 rounded-lg bg-primary-soft text-primary font-semibold">
+              {importFeedback}
+            </div>
+          )}
+
+          <div className="space-y-1">
+            <div className="flex items-center justify-between">
+              <span className="font-bold text-muted">Estructura JSON de ejemplo:</span>
+              <button
+                type="button"
+                onClick={() => setImportJsonText(SAMPLE_IMPORT_JSON)}
+                className="text-primary font-bold hover:underline cursor-pointer"
+              >
+                Cargar ejemplo en el editor
+              </button>
+            </div>
+            <pre className="p-2.5 rounded-xl bg-bg border border-border overflow-x-auto max-h-36 text-[10px] font-mono">
+              {SAMPLE_IMPORT_JSON}
+            </pre>
+          </div>
+
+          <div>
+            <label className="block font-bold mb-1">Pega aquí tu arreglo JSON de preguntas:</label>
+            <textarea
+              required
+              rows={6}
+              value={importJsonText}
+              onChange={(e) => setImportJsonText(e.target.value)}
+              placeholder='[ { "module_id": 1, "prompt_latex": "...", ... } ]'
+              className="w-full px-3 py-2 rounded-xl bg-bg border border-border font-mono text-[11px]"
+            />
+          </div>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button type="button" onClick={() => setIsImportOpen(false)} className="px-3 py-2 rounded-lg border border-border">
+              Cancelar
+            </button>
+            <button type="submit" disabled={importing} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold cursor-pointer">
+              {importing ? 'Importando...' : 'Importar al banco'}
+            </button>
+          </div>
+        </form>
+      </ModalPortal>
+
+      {/* MODAL CREAR USUARIO */}
       <ModalPortal isOpen={isUserModalOpen} onClose={() => setIsUserModalOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">
@@ -976,7 +1354,7 @@ export default function AdminPanel() {
           )}
 
           <div>
-            <label className="block font-semibold mb-1">Código de usuario (se completará con @sigma.edu.co)</label>
+            <label className="block font-semibold mb-1">Código de usuario (@sigma.edu.co)</label>
             <input
               type="text"
               required
@@ -1055,7 +1433,7 @@ export default function AdminPanel() {
             <button type="button" onClick={() => setIsUserModalOpen(false)} className="px-3 py-2 rounded-lg border border-border">
               Cancelar
             </button>
-            <button type="submit" disabled={creatingUser} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold">
+            <button type="submit" disabled={creatingUser} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold cursor-pointer">
               {creatingUser ? 'Creando...' : 'Crear usuario'}
             </button>
           </div>
