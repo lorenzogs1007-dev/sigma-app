@@ -122,6 +122,43 @@ export const AUTONOMY_TEMPLATES = {
   }
 };
 
+export const STAGE_GENERAL_GUIDE = {
+  title: 'Guía Conceptual General · Ruta Saber 11°',
+  subtitle: 'Marco teórico y estrategias de resolución para los 5 niveles de entrenamiento',
+  sections: [
+    {
+      code: 'MOD-01',
+      title: 'Porcentajes y Descuentos',
+      theory: 'Un porcentaje $p\%$ representa la fracción $\frac{p}{100}$ respecto a una cantidad base ($100\%$). Para comparar dos ofertas, calcula siempre el precio final de cada una sobre su propia base; nunca sumes porcentajes de descuentos sucesivos directamente.',
+      formula: '\text{Descuento} = P_0 \times \frac{p}{100} \qquad P_{\text{final}} = P_0 \times \left(1 - \frac{p}{100}\right)',
+    },
+    {
+      code: 'MOD-02',
+      title: 'Ecuaciones y Equivalencia',
+      theory: 'Una ecuación lineal expresa una igualdad entre dos expresiones algebraicas. Toda transformación válida debe aplicarse exactamente igual a ambos miembros de la igualdad. Para comprobar una solución, sustituye el valor en la ecuación original.',
+      formula: 'ax + b = c \implies ax = c - b \implies x = \frac{c - b}{a}',
+    },
+    {
+      code: 'MOD-03',
+      title: 'Funciones y Relaciones Tabulares',
+      theory: 'En una relación lineal $f(x) = mx + b$, el parámetro $b$ indica el valor inicial cuando $x = 0$, mientras que $m$ representa la tasa de cambio constante por cada unidad que aumenta $x$.',
+      formula: 'm = \frac{y_2 - y_1}{x_2 - x_1} \qquad f(x) = mx + b',
+    },
+    {
+      code: 'MOD-04',
+      title: 'Áreas y Perímetros',
+      theory: 'El perímetro mide la longitud del contorno de una figura en unidades lineales ($\text{cm}, \text{m}$). El área mide la superficie interior cubierta en unidades cuadradas ($\text{cm}^2, \text{m}^2$). Al duplicar o triplicar ambos lados, el área crece con el cuadrado del factor.',
+      formula: 'P_{\text{rect}} = 2(b + h) \qquad A_{\text{rect}} = b \times h \qquad A_{\text{tri}} = \frac{b \times h}{2}',
+    },
+    {
+      code: 'MOD-05',
+      title: 'Estadística Descriptiva y Azar',
+      theory: 'La media aritmética resume un conjunto de datos repartiendo la suma total en partes iguales, pero no indica que todos los datos sean iguales. En probabilidad simple, el cociente mide frecuencia esperada, no certeza.',
+      formula: '\bar{x} = \frac{\sum_{i=1}^{n} x_i}{n} \qquad P(A) = \frac{\text{Casos favorables}}{\text{Casos posibles}}',
+    },
+  ],
+};
+
 export const MODULE_GUIDES = {
   1: {
     title: 'Marco Teórico · Porcentajes y Comparación de Ofertas',
