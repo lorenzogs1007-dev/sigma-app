@@ -33,7 +33,6 @@ export default function SidebarShell({ children }) {
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
   const displayName = profile?.full_name || user?.email?.split('@')[0] || 'Estudiante';
 
-  // Orden en escritorio
   const desktopNavItems = [
     { id: 'learn', to: '/', label: 'Aprender', Icon: Compass, accent: 'text-amber-500' },
     { id: 'leagues', to: '/ligas', label: 'Ligas', Icon: Trophy, accent: 'text-yellow-500' },
@@ -44,7 +43,6 @@ export default function SidebarShell({ children }) {
       : []),
   ];
 
-  // Orden en móvil: Aprender (Ruta) exactamente en el centro de los 5 botones
   const mobileNavItems = [
     { id: 'leagues', to: '/ligas', label: 'Ligas', Icon: Trophy, accent: 'text-yellow-500' },
     { id: 'quests', to: '/desafios', label: 'Desafíos', Icon: Target, accent: 'text-rose-500' },
@@ -59,7 +57,7 @@ export default function SidebarShell({ children }) {
 
   return (
     <div className="min-h-screen bg-bg text-text flex flex-col md:flex-row">
-      {/* SIDEBAR IZQUIERDA EN ESCRITORIO */}
+      {/* SIDEBAR IZQUIERDA EN ESCRITORIO: sin bordes de contorno en botones */}
       <aside className="hidden md:flex md:w-20 xl:w-60 shrink-0 flex-col justify-between bg-bg sticky top-0 h-screen px-2.5 xl:px-4 py-5 z-40">
         <div className="space-y-6">
           <Link
@@ -83,10 +81,10 @@ export default function SidebarShell({ children }) {
                   key={item.id}
                   to={item.to}
                   title={item.label}
-                  className={`flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider transition-colors border ${
+                  className={`flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider transition-colors ${
                     active
-                      ? 'bg-primary-soft text-primary border-primary/30'
-                      : 'border-transparent text-muted hover:bg-surface/60 hover:text-text'
+                      ? 'bg-primary-soft text-primary'
+                      : 'text-muted hover:bg-surface/60 hover:text-text'
                   }`}
                 >
                   <IconComp className={`w-5 h-5 shrink-0 ${active ? 'text-primary' : item.accent}`} />
@@ -99,7 +97,7 @@ export default function SidebarShell({ children }) {
               type="button"
               onClick={() => setMoreOpen(true)}
               title="Menú y preferencias"
-              className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider border border-transparent text-muted hover:bg-surface/60 hover:text-text transition-colors cursor-pointer"
+              className="w-full flex items-center justify-center xl:justify-start gap-3.5 px-3 py-2.5 rounded-2xl text-xs font-extrabold uppercase tracking-wider text-muted hover:bg-surface/60 hover:text-text transition-colors cursor-pointer"
             >
               <Menu className="w-5 h-5 shrink-0 text-purple-500" />
               <span className="hidden xl:inline">Más</span>
@@ -107,7 +105,7 @@ export default function SidebarShell({ children }) {
           </nav>
         </div>
 
-        {/* En escritorio: Modo claro/oscuro y Cerrar sesión directos */}
+        {/* Pie escritorio */}
         <div className="space-y-2 pt-3">
           <button
             type="button"
@@ -140,7 +138,7 @@ export default function SidebarShell({ children }) {
       {/* CONTENIDO PRINCIPAL */}
       <div className="flex-1 min-w-0 bg-bg pb-20 md:pb-0">{children}</div>
 
-      {/* BARRA INFERIOR MÓVIL: 5 botones grandes, Aprender (Ruta) en el centro y 3 líneas (Menu) a la derecha */}
+      {/* BARRA INFERIOR MÓVIL: limpia sin bordes blancos alrededor de los iconos */}
       <nav
         className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around"
         aria-label="Navegación móvil"
@@ -155,15 +153,15 @@ export default function SidebarShell({ children }) {
               aria-label={item.label}
               className={`flex items-center justify-center transition-all ${
                 item.isCenter
-                  ? `w-14 h-14 -mt-3 rounded-2xl shadow-lg border ${
+                  ? `w-14 h-14 -mt-3 rounded-2xl shadow-lg ${
                       active
-                        ? 'bg-primary text-white border-primary'
-                        : 'bg-primary-soft text-primary border-primary/30'
+                        ? 'bg-primary text-white'
+                        : 'bg-primary-soft text-primary'
                     }`
-                  : `w-12 h-12 rounded-2xl border ${
+                  : `w-12 h-12 rounded-2xl ${
                       active
-                        ? 'bg-primary-soft border-primary/30 text-primary'
-                        : 'border-transparent text-muted hover:bg-th-subtle'
+                        ? 'bg-primary-soft text-primary'
+                        : 'text-muted hover:bg-th-subtle'
                     }`
               }`}
             >
@@ -176,12 +174,11 @@ export default function SidebarShell({ children }) {
           );
         })}
 
-        {/* Botón de 3 líneas (Hamburguesa) que abre el modal centrado con Panel Docente, Temas y Cerrar Sesión */}
         <button
           type="button"
           onClick={() => setMoreOpen(true)}
           aria-label="Menú de opciones"
-          className="w-12 h-12 rounded-2xl border border-transparent text-muted hover:bg-th-subtle flex items-center justify-center"
+          className="w-12 h-12 rounded-2xl text-muted hover:bg-th-subtle flex items-center justify-center"
         >
           <Menu className="w-7 h-7 text-purple-500" />
         </button>
@@ -204,19 +201,17 @@ export default function SidebarShell({ children }) {
         </div>
 
         <div className="p-5 overflow-y-auto space-y-3.5 text-xs">
-          {/* Acceso rápido a Panel Docente/Admin si tiene permisos */}
           {isStaff && (
             <Link
               to="/admin"
               onClick={() => setMoreOpen(false)}
-              className="w-full p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-2.5"
+              className="w-full p-3.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-extrabold flex items-center gap-2.5"
             >
               <LayoutDashboard className="w-4 h-4 shrink-0" />
               <span>Abrir Panel Docente / Administración</span>
             </Link>
           )}
 
-          {/* Paleta de color */}
           <div className="space-y-2">
             <p className="font-extrabold uppercase tracking-wider text-muted flex items-center gap-1.5">
               <Palette className="w-4 h-4 text-primary" />
@@ -228,10 +223,10 @@ export default function SidebarShell({ children }) {
                   key={p.id}
                   type="button"
                   onClick={() => setPalette(p.id)}
-                  className={`p-2.5 rounded-xl border font-bold flex items-center gap-2 transition-colors ${
+                  className={`p-2.5 rounded-xl font-bold flex items-center gap-2 transition-colors ${
                     palette === p.id
-                      ? 'border-primary/50 bg-primary-soft text-primary'
-                      : 'border-border bg-bg text-text'
+                      ? 'bg-primary-soft text-primary'
+                      : 'bg-bg text-text hover:bg-th-subtle'
                   }`}
                 >
                   <span
@@ -244,37 +239,34 @@ export default function SidebarShell({ children }) {
             </div>
           </div>
 
-          {/* Modo claro/oscuro */}
-          <div className="flex items-center justify-between p-3 rounded-xl bg-bg border border-border">
+          <div className="flex items-center justify-between p-3 rounded-xl bg-bg">
             <span className="font-bold">Apariencia de pantalla</span>
             <button
               type="button"
               onClick={toggleMode}
-              className="px-3 py-1.5 rounded-lg bg-surface border border-border font-bold flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-lg bg-surface font-bold flex items-center gap-1.5"
             >
               {mode === 'light' ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5 text-amber-400" />}
               <span>{mode === 'light' ? 'Oscuro' : 'Claro'}</span>
             </button>
           </div>
 
-          {/* Privacidad */}
           <Link
             to="/privacidad"
             onClick={() => setMoreOpen(false)}
-            className="w-full p-3 rounded-xl bg-bg border border-border hover:border-primary/40 font-bold flex items-center gap-2.5"
+            className="w-full p-3 rounded-xl bg-bg hover:bg-th-subtle font-bold flex items-center gap-2.5"
           >
             <ShieldCheck className="w-4 h-4 text-primary" />
             <span>Política de Privacidad (Ley 1581 / Habeas Data)</span>
           </Link>
 
-          {/* Cerrar sesión */}
           <button
             type="button"
             onClick={() => {
               setMoreOpen(false);
               signOut();
             }}
-            className="w-full p-3.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 font-extrabold flex items-center justify-center gap-2 hover:bg-red-500/15"
+            className="w-full p-3.5 rounded-xl bg-red-500/10 text-red-500 font-extrabold flex items-center justify-center gap-2 hover:bg-red-500/15"
           >
             <LogOut className="w-4 h-4" />
             <span>Cerrar sesión</span>

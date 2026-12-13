@@ -28,7 +28,7 @@
   --border-color: #2f2844;
   --color-primary: #8b5cf6;
   --color-primary-hover: #7c3aed;
-  --color-primary-soft: rgba(139, 92, 246, 0.14);
+  --color-primary-soft: rgba(139, 92, 246, 0.16);
 }
 
 [data-palette="emerald"] {
@@ -39,7 +39,7 @@
 [data-mode="dark"][data-palette="emerald"] {
   --color-primary: #10b981;
   --color-primary-hover: #059669;
-  --color-primary-soft: rgba(16, 185, 129, 0.14);
+  --color-primary-soft: rgba(16, 185, 129, 0.16);
 }
 
 [data-palette="amber"] {
@@ -50,7 +50,13 @@
 [data-mode="dark"][data-palette="amber"] {
   --color-primary: #f59e0b;
   --color-primary-hover: #d97706;
-  --color-primary-soft: rgba(245, 158, 11, 0.14);
+  --color-primary-soft: rgba(245, 158, 11, 0.16);
+}
+
+@layer base {
+  *, ::before, ::after {
+    border-color: var(--border-color);
+  }
 }
 
 body {
@@ -64,7 +70,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Arte orbital original de SIGMA */
 .sigma-hero-card {
   background: radial-gradient(ellipse at 90% 85%, #563483, transparent 65%), #221942;
 }
@@ -102,7 +107,6 @@ body {
   animation: floatSlow 5s ease-in-out infinite;
 }
 
-/* Botones de estación 3D tipo Duolingo */
 .duo-btn-completed {
   background: #10b981;
   box-shadow: 0 6px 0 #047857;
