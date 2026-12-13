@@ -1,0 +1,161 @@
+@import 'katex/dist/katex.min.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #f6f4fb;
+  --bg-surface: #ffffff;
+  --bg-th-subtle: #f1edf9;
+  --text-main: #181326;
+  --text-muted: #58506e;
+  --border-color: #e3ddf2;
+  --color-primary: #7544df;
+  --color-primary-hover: #5e31c4;
+  --color-primary-soft: #f1ebff;
+  --sigma-navy: #221942;
+  --sigma-gold: #ffd47b;
+  --sigma-coral: #ef996e;
+  --sigma-mint: #a8f0d8;
+}
+
+[data-mode="dark"] {
+  --bg-main: #13101d;
+  --bg-surface: #1c1729;
+  --bg-th-subtle: #262036;
+  --text-main: #f3effc;
+  --text-muted: #a69cc2;
+  --border-color: #2f2844;
+  --color-primary: #8b5cf6;
+  --color-primary-hover: #7c3aed;
+  --color-primary-soft: rgba(139, 92, 246, 0.14);
+}
+
+[data-palette="emerald"] {
+  --color-primary: #059669;
+  --color-primary-hover: #047857;
+  --color-primary-soft: #ecfdf5;
+}
+[data-mode="dark"][data-palette="emerald"] {
+  --color-primary: #10b981;
+  --color-primary-hover: #059669;
+  --color-primary-soft: rgba(16, 185, 129, 0.14);
+}
+
+[data-palette="amber"] {
+  --color-primary: #d97706;
+  --color-primary-hover: #b45309;
+  --color-primary-soft: #fffbeb;
+}
+[data-mode="dark"][data-palette="amber"] {
+  --color-primary: #f59e0b;
+  --color-primary-hover: #d97706;
+  --color-primary-soft: rgba(245, 158, 11, 0.14);
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Arte orbital original de SIGMA */
+.sigma-hero-card {
+  background: radial-gradient(ellipse at 90% 85%, #563483, transparent 65%), #221942;
+}
+
+.sigma-orbit-ring {
+  border: 1px solid rgba(171, 146, 209, 0.5);
+  border-radius: 50%;
+  transform: rotate(-18deg);
+  box-shadow: 0 0 0 1rem rgba(199, 165, 255, 0.06), inset 0 0 0 1rem rgba(199, 165, 255, 0.06);
+}
+
+.sigma-orbit-ring::after {
+  content: '';
+  position: absolute;
+  inset: 18% -7%;
+  border-radius: 50%;
+  border: 1px dashed rgba(221, 199, 255, 0.55);
+  transform: rotate(34deg);
+}
+
+.sigma-core-badge {
+  background: #ffd47b;
+  color: #221942;
+  border-radius: 30%;
+  transform: rotate(-10deg);
+  box-shadow: 0.45rem 0.45rem 0 #ef996e;
+}
+
+@keyframes floatSlow {
+  0%, 100% { transform: translateY(0px) rotate(var(--rot, 0deg)); }
+  50% { transform: translateY(-6px) rotate(var(--rot, 0deg)); }
+}
+
+.sigma-float-tile {
+  animation: floatSlow 5s ease-in-out infinite;
+}
+
+/* Botones de estación 3D tipo Duolingo */
+.duo-btn-completed {
+  background: #10b981;
+  box-shadow: 0 6px 0 #047857;
+}
+.duo-btn-completed:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 #047857;
+}
+
+.duo-btn-live {
+  background: var(--color-primary);
+  box-shadow: 0 6px 0 var(--color-primary-hover);
+}
+.duo-btn-live:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--color-primary-hover);
+}
+
+.duo-btn-locked {
+  background: var(--bg-th-subtle);
+  box-shadow: 0 6px 0 var(--border-color);
+}
+.duo-btn-locked:active {
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 var(--border-color);
+}
+
+@keyframes duoBounce {
+  0%, 100% { transform: translate(-50%, 0px); }
+  50% { transform: translate(-50%, -5px); }
+}
+
+.duo-start-tag {
+  animation: duoBounce 1.7s ease-in-out infinite;
+}
+
+@keyframes duoPopBubble {
+  from { opacity: 0; transform: translate(-50%, 6px) scale(0.95); }
+  to { opacity: 1; transform: translate(-50%, 0px) scale(1); }
+}
+
+.duo-speech-bubble {
+  animation: duoPopBubble 0.16s ease-out forwards;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
