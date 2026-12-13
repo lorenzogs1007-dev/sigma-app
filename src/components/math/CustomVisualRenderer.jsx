@@ -24,7 +24,7 @@ export default function CustomVisualRenderer({ type = 'none', payload = {} }) {
           src={payload.url}
           alt={payload.caption || 'Recurso visual del ejercicio'}
           className={`${
-            large ? 'max-h-[65vh]' : 'max-h-36 sm:max-h-48'
+            large ? 'max-h-[65vh]' : 'max-h-32 sm:max-h-44'
           } w-auto mx-auto rounded-xl object-contain`}
         />
       );
@@ -34,8 +34,8 @@ export default function CustomVisualRenderer({ type = 'none', payload = {} }) {
       return (
         <div
           className={`${
-            large ? 'max-w-lg' : 'max-w-[260px] sm:max-w-[320px]'
-          } mx-auto flex items-center justify-center [&>svg]:w-full [&>svg]:h-auto`}
+            large ? 'max-w-lg max-h-[60vh]' : 'max-w-[260px] sm:max-w-[320px] max-h-36 sm:max-h-44'
+          } mx-auto flex items-center justify-center overflow-hidden [&>svg]:w-full [&>svg]:h-auto [&>svg]:max-h-full`}
           dangerouslySetInnerHTML={{ __html: payload.svg }}
         />
       );
@@ -43,7 +43,7 @@ export default function CustomVisualRenderer({ type = 'none', payload = {} }) {
 
     if (type === 'custom_html' && payload?.html) {
       return (
-        <div className="w-full overflow-x-auto">
+        <div className={`${large ? 'max-h-[65vh]' : 'max-h-36 sm:max-h-44'} w-full overflow-auto`}>
           {payload?.css && <style>{payload.css}</style>}
           <div
             className="mx-auto"
@@ -60,7 +60,7 @@ export default function CustomVisualRenderer({ type = 'none', payload = {} }) {
   if (!content) return null;
 
   return (
-    <div className="p-3 rounded-2xl bg-bg relative">
+    <div className="w-full max-h-[195px] sm:max-h-[230px] p-2.5 rounded-2xl bg-bg relative flex flex-col items-center justify-center overflow-hidden">
       <button
         type="button"
         onClick={() => setExpanded(true)}
@@ -75,7 +75,7 @@ export default function CustomVisualRenderer({ type = 'none', payload = {} }) {
       {content}
 
       {payload?.caption && (
-        <p className="text-[11px] text-muted text-center mt-1.5">{payload.caption}</p>
+        <p className="text-[11px] text-muted text-center mt-1 shrink-0">{payload.caption}</p>
       )}
 
       <ModalPortal isOpen={expanded} onClose={() => setExpanded(false)}>

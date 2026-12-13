@@ -10,50 +10,96 @@ export default function GeometrySvg({ payload = {} }) {
 
   const renderFigure = (large = false) => {
     const svgCls = large
-      ? 'w-full max-w-md h-60 mx-auto text-primary'
-      : 'w-full max-w-[230px] sm:max-w-[280px] h-32 sm:h-40 mx-auto text-primary';
+      ? 'w-full max-w-lg h-64 mx-auto text-primary'
+      : 'w-full max-w-[290px] sm:max-w-[340px] h-36 sm:h-40 mx-auto text-primary';
 
-    if (shape === 'right_triangle') {
+    if (shape === 'right_triangle' || shape === 'triangle') {
       return (
-        <svg viewBox="0 0 260 150" className={svgCls}>
+        <svg viewBox="0 0 320 155" className={svgCls}>
+          {/* Triángulo principal */}
           <polygon
-            points="50,125 200,125 50,25"
+            points="55,122 185,122 55,28"
             fill="currentColor"
             fillOpacity="0.14"
             stroke="currentColor"
             strokeWidth="3"
           />
-          <polyline points="50,111 64,111 64,125" fill="none" stroke="currentColor" strokeWidth="2" />
-          <text x="36" y="80" textAnchor="end" fontSize="13" fontWeight="bold" fill="currentColor">
-            {labels.a || 'a'}
+          {/* Ángulo recto en base izquierda */}
+          <polyline
+            points="55,108 69,108 69,122"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          />
+          {/* Etiqueta de altura perpendicular a la izquierda */}
+          <text
+            x="46"
+            y="78"
+            textAnchor="end"
+            fontSize="12"
+            fontWeight="800"
+            fill="currentColor"
+          >
+            {labels.height || 'Altura'}
           </text>
-          <text x="125" y="143" textAnchor="middle" fontSize="13" fontWeight="bold" fill="currentColor">
-            {labels.b || 'b'}
+          {/* Etiqueta de base inferior */}
+          <text
+            x="120"
+            y="142"
+            textAnchor="middle"
+            fontSize="12"
+            fontWeight="800"
+            fill="currentColor"
+          >
+            {labels.base || 'Base'}
           </text>
-          <text x="135" y="68" fontSize="13" fontWeight="bold" fill="currentColor">
-            {labels.c || 'c'}
-          </text>
+          {/* Etiqueta lateral/hipotenusa si se especifica */}
+          {labels.side && (
+            <text
+              x="128"
+              y="72"
+              fontSize="11"
+              fontWeight="700"
+              fill="currentColor"
+            >
+              {labels.side}
+            </text>
+          )}
         </svg>
       );
     }
 
     return (
-      <svg viewBox="0 0 260 140" className={svgCls}>
+      <svg viewBox="0 0 320 150" className={svgCls}>
         <rect
-          x="55"
+          x="45"
           y="24"
-          width="150"
-          height="82"
+          width="135"
+          height="84"
           rx="6"
           fill="currentColor"
           fillOpacity="0.14"
           stroke="currentColor"
           strokeWidth="3"
         />
-        <text x="130" y="18" textAnchor="middle" fontSize="12" fontWeight="bold" fill="currentColor">
+        <text
+          x="112"
+          y="17"
+          textAnchor="middle"
+          fontSize="12"
+          fontWeight="800"
+          fill="currentColor"
+        >
           {labels.base || 'Base'}
         </text>
-        <text x="214" y="69" textAnchor="start" fontSize="12" fontWeight="bold" fill="currentColor">
+        <text
+          x="188"
+          y="70"
+          textAnchor="start"
+          fontSize="12"
+          fontWeight="800"
+          fill="currentColor"
+        >
           {labels.height || 'Altura'}
         </text>
       </svg>
@@ -61,13 +107,13 @@ export default function GeometrySvg({ payload = {} }) {
   };
 
   return (
-    <div className="my-2 p-3 rounded-2xl bg-bg relative">
+    <div className="w-full p-2.5 rounded-2xl bg-bg relative flex flex-col items-center justify-center">
       <button
         type="button"
         onClick={() => setExpanded(true)}
         title="Ampliar figura"
         aria-label="Ampliar figura"
-        className="absolute top-2.5 right-2.5 px-2 py-1 rounded-lg bg-surface/90 hover:bg-surface text-[11px] font-bold text-primary flex items-center gap-1 cursor-pointer shadow-xs"
+        className="absolute top-2 right-2 px-2 py-1 rounded-lg bg-surface/90 hover:bg-surface text-[11px] font-bold text-primary flex items-center gap-1 cursor-pointer shadow-xs z-10"
       >
         <Maximize2 className="w-3 h-3" />
         <span>Ampliar</span>
