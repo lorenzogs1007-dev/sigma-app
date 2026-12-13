@@ -70,6 +70,35 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* Animaciones al acertar o fallar un reto */
+@keyframes sigmaSuccessPop {
+  0% { transform: scale(0.95); opacity: 0.7; }
+  55% { transform: scale(1.025); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes sigmaErrorShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(7px); }
+  60% { transform: translateX(-5px); }
+  80% { transform: translateX(5px); }
+}
+
+@keyframes sigmaPulseRing {
+  0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.45); }
+  70% { box-shadow: 0 0 0 12px rgba(16, 185, 129, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+
+.anim-success {
+  animation: sigmaSuccessPop 0.36s cubic-bezier(0.22, 1, 0.36, 1), sigmaPulseRing 0.9s ease-out;
+}
+
+.anim-error {
+  animation: sigmaErrorShake 0.42s ease-in-out;
+}
+
 .sigma-hero-card {
   background: radial-gradient(ellipse at 90% 85%, #563483, transparent 65%), #221942;
 }

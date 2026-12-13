@@ -24,7 +24,7 @@ const PALETTES = [
   { id: 'amber', label: 'Ámbar', dot: '#d97706' },
 ];
 
-export default function SidebarShell({ children }) {
+export default function SidebarShell({ children, hideMobileNav = false }) {
   const { user, profile, signOut } = useAuth();
   const { mode, palette, setPalette, toggleMode } = useTheme();
   const location = useLocation();
@@ -57,7 +57,6 @@ export default function SidebarShell({ children }) {
 
   return (
     <div className="min-h-screen bg-bg text-text flex flex-col md:flex-row">
-      {/* SIDEBAR IZQUIERDA EN ESCRITORIO: sin bordes de contorno en botones */}
       <aside className="hidden md:flex md:w-20 xl:w-60 shrink-0 flex-col justify-between bg-bg sticky top-0 h-screen px-2.5 xl:px-4 py-5 z-40">
         <div className="space-y-6">
           <Link
@@ -105,7 +104,6 @@ export default function SidebarShell({ children }) {
           </nav>
         </div>
 
-        {/* Pie escritorio */}
         <div className="space-y-2 pt-3">
           <button
             type="button"
@@ -135,56 +133,55 @@ export default function SidebarShell({ children }) {
         </div>
       </aside>
 
-      {/* CONTENIDO PRINCIPAL */}
-      <div className="flex-1 min-w-0 bg-bg pb-20 md:pb-0">{children}</div>
+      <div className={`flex-1 min-w-0 bg-bg ${hideMobileNav ? 'pb-6' : 'pb-20 md:pb-0'}`}>{children}</div>
 
-      {/* BARRA INFERIOR MÓVIL: limpia sin bordes blancos alrededor de los iconos */}
-      <nav
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around"
-        aria-label="Navegación móvil"
-      >
-        {mobileNavItems.map((item) => {
-          const active = isActive(item.to);
-          const IconComp = item.Icon;
-          return (
-            <Link
-              key={item.id}
-              to={item.to}
-              aria-label={item.label}
-              className={`flex items-center justify-center transition-all ${
-                item.isCenter
-                  ? `w-14 h-14 -mt-3 rounded-2xl shadow-lg ${
-                      active
-                        ? 'bg-primary text-white'
-                        : 'bg-primary-soft text-primary'
-                    }`
-                  : `w-12 h-12 rounded-2xl ${
-                      active
-                        ? 'bg-primary-soft text-primary'
-                        : 'text-muted hover:bg-th-subtle'
-                    }`
-              }`}
-            >
-              <IconComp
-                className={`${item.isCenter ? 'w-7 h-7' : 'w-6 h-6'} ${
-                  item.isCenter && active ? 'text-white' : active ? 'text-primary' : item.accent
-                }`}
-              />
-            </Link>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={() => setMoreOpen(true)}
-          aria-label="Menú de opciones"
-          className="w-12 h-12 rounded-2xl text-muted hover:bg-th-subtle flex items-center justify-center"
+      {!hideMobileNav && (
+        <nav
+          className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around"
+          aria-label="Navegación móvil"
         >
-          <Menu className="w-7 h-7 text-purple-500" />
-        </button>
-      </nav>
+          {mobileNavItems.map((item) => {
+            const active = isActive(item.to);
+            const IconComp = item.Icon;
+            return (
+              <Link
+                key={item.id}
+                to={item.to}
+                aria-label={item.label}
+                className={`flex items-center justify-center transition-all ${
+                  item.isCenter
+                    ? `w-14 h-14 -mt-3 rounded-2xl shadow-lg ${
+                        active
+                          ? 'bg-primary text-white'
+                          : 'bg-primary-soft text-primary'
+                      }`
+                    : `w-12 h-12 rounded-2xl ${
+                        active
+                          ? 'bg-primary-soft text-primary'
+                          : 'text-muted hover:bg-th-subtle'
+                      }`
+                }`}
+              >
+                <IconComp
+                  className={`${item.isCenter ? 'w-7 h-7' : 'w-6 h-6'} ${
+                    item.isCenter && active ? 'text-white' : active ? 'text-primary' : item.accent
+                  }`}
+                />
+              </Link>
+            );
+          })}
 
-      {/* MODAL CENTRADO EN PANTALLA */}
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            aria-label="Menú de opciones"
+            className="w-12 h-12 rounded-2xl text-muted hover:bg-th-subtle flex items-center justify-center"
+          >
+            <Menu className="w-7 h-7 text-purple-500" />
+          </button>
+        </nav>
+      )}
+
       <ModalPortal isOpen={moreOpen} onClose={() => setMoreOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
           <div>
