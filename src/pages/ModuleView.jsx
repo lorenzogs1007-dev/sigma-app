@@ -12,10 +12,13 @@ import {
   Trophy,
   RotateCcw,
   AlertTriangle,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import { MODULE_GUIDES, pickRandomAutonomyQuestion } from '../data/autonomyTemplates';
+import { playSuccessSound, playErrorSound, playLevelCompleteSound } from '../lib/soundEffects';
 import SidebarShell from '../components/layout/SidebarShell';
 import MathRenderer from '../components/math/MathRenderer';
 import CustomVisualRenderer from '../components/math/CustomVisualRenderer';
@@ -36,6 +39,7 @@ export default function ModuleView() {
   const [isRetry, setIsRetry] = useState(false);
   const [usedGuide, setUsedGuide] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const [passingThreshold, setPassingThreshold] = useState(80);
@@ -63,7 +67,6 @@ export default function ModuleView() {
   }, [submitted, autonomyCard, levelCompleted]);
 
   const buildSessionDeck = (rawQuestions) => {
-    // Agrupar variantes isomórficas por variant_group (o por id si no tiene grupo)
     const groups = {};
     (rawQuestions || []).forEach((q) => {
       const grpKey = q.variant_group && q.variant_group.trim() ? q.variant_group.trim() : q.id;
@@ -71,7 +74,6 @@ export default function ModuleView() {
       groups[grpKey].push(q);
     });
 
-    // Elegir exactamente UNA variante aleatoria por cada grupo conceptual para esta sesión
     const selectedDeck = Object.values(groups)
       .map((variants) => variants[Math.floor(Math.random() * variants.length)])
       .sort((a, b) => (a.difficulty || 1) - (b.difficulty || 1));
@@ -161,7 +163,11 @@ export default function ModuleView() {
     const isCorrect = checkAnswerIsCorrect();
     const chosenVal = hasMultipleChoice ? selected : numericAnswer.trim();
 
-    // Solo cuenta para el porcentaje de aprobación sin repetición si es el primer intento de ese grupo
+    if (soundEnabled) {
+      if (isCorrect) playSuccessSound();
+      else playErrorSound();
+    }
+
     if (!isRetry) {
       setSessionTotalUnique((t) => t + 1);
       if (isCorrect) setSessionCorrectFirstTry((c) => c + 1);
@@ -191,7 +197,6 @@ export default function ModuleView() {
   };
 
   const handleRetrySame = () => {
-    // Si existe otra variante isomórfica del mismo grupo, cambiar a esa variante para el reintento
     const grpKey = currentQuestion?.variant_group;
     if (grpKey && allVariantsByGroup[grpKey]?.length > 1) {
       const alternates = allVariantsByGroup[grpKey].filter((v) => v.id !== currentQuestion.id);
@@ -209,6 +214,11 @@ export default function ModuleView() {
     setElapsedSec(0);
   };
 
+  const finishChallenge = () => {
+    setLevelCompleted(true);
+    if (soundEnabled) playLevelCompleteSound();
+  };
+
   const advanceToNextQuestion = () => {
     setSelected('');
     setNumericAnswer('');
@@ -222,13 +232,13 @@ export default function ModuleView() {
     if (currentIndex + 1 < questions.length) {
       setCurrentIndex((prev) => prev + 1);
     } else {
-      setLevelCompleted(true);
+      finishChallenge();
     }
   };
 
   const handleNextStep = () => {
     if (currentIndex + 1 >= questions.length) {
-      setLevelCompleted(true);
+      finishChallenge();
       return;
     }
 
@@ -308,8 +318,7 @@ export default function ModuleView() {
             showGuide ? 'max-w-6xl' : 'max-w-3xl'
           } w-full flex-1 flex flex-col mx-auto px-3 sm:px-6 pt-3 transition-all duration-200`}
         >
-          {/* Barra superior minimalista */}
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             <Link
               to="/"
               aria-label="Salir a la ruta"
@@ -325,6 +334,16 @@ export default function ModuleView() {
                 style={{ width: `${levelCompleted ? 100 : progressPct}%` }}
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => setSoundEnabled((s) => !s)}
+              title={soundEnabled ? 'Silenciar efectos' : 'Activar sonidos'}
+              aria-label={soundEnabled ? 'Silenciar efectos' : 'Activar sonidos'}
+              className="p-2 rounded-xl bg-surface text-muted hover:text-primary transition-colors cursor-pointer shrink-0"
+            >
+              {soundEnabled ? <Volume2 className="w-4 h-4 text-primary" /> : <VolumeX className="w-4 h-4" />}
+            </button>
 
             <span
               title="Tiempo en este reto"
@@ -357,7 +376,6 @@ export default function ModuleView() {
             } gap-5 pt-2`}
           >
             <div className={`${showGuide ? 'lg:col-span-7' : ''} flex-1 flex flex-col`}>
-              {/* Encabezado de tema + indicador de variante */}
               {moduleInfo && !levelCompleted && (
                 <div className="flex items-center justify-between gap-2 px-1 pb-2 shrink-0">
                   <h1 className="text-xs font-black text-muted uppercase tracking-wider truncate">
@@ -399,18 +417,18 @@ export default function ModuleView() {
                       }`}
                     >
                       {passedRequirement
-                        ? `¡Nivel Superado! (${achievedPct}% sin repetición)`
-                        : `Meta del docente: ${passingThreshold}% sin repetición`}
+                        ? `¡Reto Superado! (${achievedPct}% sin repetición · Nivel siguiente desbloqueado)`
+                        : `Meta requerida para avanzar: ${passingThreshold}% sin repetición`}
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
-                      {moduleInfo?.title || 'Módulo finalizado'}
+                      {moduleInfo?.title || 'Reto finalizado'}
                     </h2>
                     <p className="text-sm text-muted max-w-md mx-auto">
                       Obtuviste{' '}
                       <strong className="text-text">
                         {sessionCorrectFirstTry}/{sessionTotalUnique} ({achievedPct}%)
                       </strong>{' '}
-                      aciertos al primer intento (requisito configurado: {passingThreshold}%).
+                      aciertos al primer intento (requisito por reto: {passingThreshold}%).
                     </p>
                   </div>
 
@@ -468,21 +486,14 @@ export default function ModuleView() {
                   </div>
                 </div>
               ) : currentQuestion ? (
-                /* ESTRUCTURA DE 3 DIVS SEPARADOS:
-                   1) Div de Pregunta (centrado verticalmente)
-                   2) Div de Recurso Visual (centrado verticalmente, solo aparece si hay recurso)
-                   3) Div de Opciones (alineado al fondo, justo encima de la barra COMPROBAR) */
                 <div className="flex-1 flex flex-col justify-between gap-3">
-                  {/* ZONA CENTRAL: Pregunta + Recurso centrados verticalmente en el espacio disponible */}
                   <div className="flex-1 flex flex-col justify-center gap-3 my-auto">
-                    {/* DIV 1: PREGUNTA */}
                     <div className="bg-surface rounded-3xl p-5 sm:p-6 shadow-sm flex items-center justify-center">
                       <div className="text-lg sm:text-xl leading-snug font-bold text-center max-w-2xl">
                         <MathRenderer text={currentQuestion.prompt_latex} />
                       </div>
                     </div>
 
-                    {/* DIV 2: RECURSO VISUAL (solo se renderiza si existe recurso) */}
                     {hasVisualResource && (
                       <div className="bg-surface rounded-3xl p-3 sm:p-4 shadow-sm flex flex-col items-center justify-center">
                         <div className="w-full">
@@ -495,7 +506,6 @@ export default function ModuleView() {
                     )}
                   </div>
 
-                  {/* DIV 3: OPCIONES ALINEADAS EN LA PARTE INFERIOR (justo encima del botón Comprobar) */}
                   <div className="mt-auto pt-1 shrink-0">
                     {hasMultipleChoice ? (
                       <div
@@ -611,7 +621,6 @@ export default function ModuleView() {
           </div>
         </main>
 
-        {/* DOCK INFERIOR FIJO */}
         {!loading && !levelCompleted && !autonomyCard && currentQuestion && (
           <div
             key={dockAnimKey}

@@ -10,6 +10,7 @@ import {
   Trash2,
   Copy,
   Upload,
+  FileUp,
   CheckCircle2,
   Search,
   ShieldAlert,
@@ -97,7 +98,6 @@ export default function AdminPanel() {
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [bankModuleFilter, setBankModuleFilter] = useState('all');
 
-  // Modal Crear / Editar / Duplicar Pregunta con Recurso Visual
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [moduleId, setModuleId] = useState(1);
@@ -122,13 +122,11 @@ export default function AdminPanel() {
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
 
-  // Modal Importar JSON
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importJsonText, setImportJsonText] = useState('');
   const [importing, setImporting] = useState(false);
   const [importFeedback, setImportFeedback] = useState('');
 
-  // Modal Crear Usuario
   const [isUserModalOpen, setIsUserModalOpen] = useState(false);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -332,6 +330,35 @@ export default function AdminPanel() {
     setIsModalOpen(true);
   };
 
+  const handleLocalFileUpload = (e, targetKind) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (targetKind === 'image') {
+      if (file.size > 1.5 * 1024 * 1024) {
+        alert('Para mantener la app rápida en tabletas, sube imágenes menores a 1.5 MB.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        setVisualUrl(String(reader.result || ''));
+      };
+      reader.readAsDataURL(file);
+    } else if (targetKind === 'svg') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setVisualSvg(String(reader.result || ''));
+      };
+      reader.readAsText(file, 'utf-8');
+    } else if (targetKind === 'html') {
+      const reader = new FileReader();
+      reader.onload = () => {
+        setVisualHtml(String(reader.result || ''));
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+  };
+
   const buildVisualPayload = () => {
     if (visualType === 'none') return {};
     if (visualType === 'image_url') {
@@ -487,9 +514,12 @@ export default function AdminPanel() {
       const correct = rows.filter((r) => r.is_correct).length;
       const totalSeconds = rows.reduce((acc, r) => acc + (Number(r.time_spent_seconds) || 0), 0);
       const avgSeconds = rows.length > 0 ? Math.round(totalSeconds / rows.length) : 0;
-      const completedModules = [1, 2, 3, 4, 5].filter(
-        (mId) => rows.some((r) => r.module_id === mId && r.is_correct)
-      ).length;
+      const completedModules = [1, 2, 3, 4, 5].filter((mId) => {
+        const modFirst = firstAttempts.filter((r) => r.module_id === mId);
+        if (modFirst.length === 0) return false;
+        const modFirstOk = modFirst.filter((r) => r.is_correct).length;
+        return Math.round((modFirstOk / modFirst.length) * 100) >= passingThreshold;
+      }).length;
       const firstTryPct =
         firstAttempts.length > 0 ? Number(((firstCorrect / firstAttempts.length) * 100).toFixed(1)) : 0;
 
@@ -516,15 +546,15 @@ export default function AdminPanel() {
       Institucion: s.institution,
       Grado: s.grade,
       Rol: s.role,
-      Niveles_Completados: `${s.completedModules} de 5`,
+      Retos_Superados_Meta: `${s.completedModules} de 5`,
       Puntaje_XP: s.xp,
       Primer_Intento_Total: s.firstCount,
       Primer_Intento_Aciertos: s.firstCorrect,
       Precision_Sin_Repeticion_Pct: s.firstTryPct,
-      Cumple_Umbral_Aprobacion: s.firstTryPct >= passingThreshold ? 'Sí' : 'No',
+      Umbral_Docente_Pct: passingThreshold,
       Reintentos: s.retryCount,
       Tiempo_Total_Segundos: s.totalSeconds,
-      Tiempo_Promedio_Por_Reto_Seg: s.avgSeconds,
+      Tiempo_Promedio_Por_Item_Seg: s.avgSeconds,
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'Consolidado_Avance');
 
@@ -573,7 +603,7 @@ export default function AdminPanel() {
           <div>
             <h1 className="text-lg sm:text-xl font-black">Panel Docente e Investigación</h1>
             <p className="text-xs text-muted">
-              Banco de variantes isomórficas, recursos visuales, umbral de aprobación y analítica.
+              Banco de variantes isomórficas, subida de recursos visuales, umbral por reto y analítica.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -618,14 +648,13 @@ export default function AdminPanel() {
           </div>
         </div>
 
-        {/* Configuración rápida de umbral de aprobación sin repetición */}
         <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <Sliders className="w-4 h-4 text-primary shrink-0" />
             <div>
-              <p className="font-extrabold">Requisito para aprobar cada nivel (aciertos sin repetición)</p>
+              <p className="font-extrabold">Requisito por reto para avanzar al siguiente nivel (sin repetición)</p>
               <p className="text-muted">
-                Porcentaje mínimo de ítems resueltos correctamente en el primer intento para superar el nivel.
+                Porcentaje mínimo de aciertos en el primer intento dentro de cada reto para desbloquear el siguiente.
               </p>
             </div>
           </div>
@@ -651,7 +680,6 @@ export default function AdminPanel() {
           </div>
         </div>
 
-        {/* Pestañas */}
         <div className="flex flex-wrap gap-2 border-b border-border pb-2.5 text-xs">
           <button
             type="button"
@@ -792,7 +820,7 @@ export default function AdminPanel() {
                           </td>
                           <td className="px-4 py-2.5 min-w-[140px]">
                             <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                              <span>{st.completedModules}/5 niveles</span>
+                              <span>{st.completedModules}/5 retos</span>
                               <span>{routePct}%</span>
                             </div>
                             <div className="w-full h-2 bg-bg rounded-full overflow-hidden">
@@ -1058,7 +1086,7 @@ export default function AdminPanel() {
         )}
       </main>
 
-      {/* MODAL CREAR / EDITAR / DUPLICAR PREGUNTA CON EDITOR DE RECURSO VISUAL */}
+      {/* MODAL CREAR / EDITAR / DUPLICAR PREGUNTA CON SUBIDA DE IMAGEN, SVG Y HTML */}
       <ModalPortal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">
@@ -1136,9 +1164,9 @@ export default function AdminPanel() {
                 className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
               >
                 <option value="none">Ninguno (Solo texto/LaTeX)</option>
-                <option value="image_url">Imagen por URL</option>
-                <option value="custom_svg">Código SVG personalizado</option>
-                <option value="custom_html">HTML + CSS personalizado</option>
+                <option value="image_url">Subir Imagen o URL</option>
+                <option value="custom_svg">Subir / Pegar SVG</option>
+                <option value="custom_html">Subir / Pegar HTML + CSS</option>
                 <option value="svg_geometry">Geometría SVG (JSON)</option>
                 <option value="svg_stats">Gráfica SVG (JSON)</option>
                 <option value="table">Tabla (JSON)</option>
@@ -1146,15 +1174,26 @@ export default function AdminPanel() {
             </div>
           </div>
 
-          {/* Campos dinámicos para editar/agregar el recurso visual */}
           {visualType === 'image_url' && (
             <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
-              <label className="block font-bold text-primary">URL de la Imagen</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-primary">Subir Imagen o pegar URL</label>
+                <label className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary font-extrabold cursor-pointer flex items-center gap-1 hover:bg-primary/20">
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Subir archivo</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={(e) => handleLocalFileUpload(e, 'image')}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <input
-                type="url"
+                type="text"
                 value={visualUrl}
                 onChange={(e) => setVisualUrl(e.target.value)}
-                placeholder="https://..."
+                placeholder="https://... o sube una imagen desde tu PC"
                 className="w-full px-3 py-2 rounded-lg bg-surface border border-border"
               />
               <input
@@ -1169,7 +1208,19 @@ export default function AdminPanel() {
 
           {visualType === 'custom_svg' && (
             <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
-              <label className="block font-bold text-primary">Código SVG (&lt;svg ...&gt;...&lt;/svg&gt;)</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-primary">Subir archivo .SVG o pegar código</label>
+                <label className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary font-extrabold cursor-pointer flex items-center gap-1 hover:bg-primary/20">
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Cargar .svg</span>
+                  <input
+                    type="file"
+                    accept=".svg,image/svg+xml"
+                    onChange={(e) => handleLocalFileUpload(e, 'svg')}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <textarea
                 rows={3}
                 value={visualSvg}
@@ -1189,7 +1240,19 @@ export default function AdminPanel() {
 
           {visualType === 'custom_html' && (
             <div className="p-3 rounded-xl bg-bg border border-border space-y-2">
-              <label className="block font-bold text-primary">HTML y CSS del Recurso</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="font-bold text-primary">Subir archivo .HTML o pegar código</label>
+                <label className="px-2.5 py-1 rounded-lg bg-primary-soft text-primary font-extrabold cursor-pointer flex items-center gap-1 hover:bg-primary/20">
+                  <FileUp className="w-3.5 h-3.5" />
+                  <span>Cargar .html</span>
+                  <input
+                    type="file"
+                    accept=".html,.htm,text/html"
+                    onChange={(e) => handleLocalFileUpload(e, 'html')}
+                    className="hidden"
+                  />
+                </label>
+              </div>
               <textarea
                 rows={3}
                 value={visualHtml}

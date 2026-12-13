@@ -68,10 +68,10 @@ const DUO_WAVE_X = [0, 45, 70, 45, 0, -45, -70, -45];
 export default function Dashboard() {
   const { user, profile } = useAuth();
   const mobileRouteRef = useRef(null);
-  const bottomAnchorRef = useRef(null);
 
   const [modules, setModules] = useState(DEFAULT_MODULES);
   const [progressStats, setProgressStats] = useState({});
+  const [passingThreshold, setPassingThreshold] = useState(80);
   const [openBubbleId, setOpenBubbleId] = useState(null);
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
   const [isGeneralGuideOpen, setIsGeneralGuideOpen] = useState(false);
@@ -85,19 +85,34 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
-      const [{ data: mods }, { data: prog }] = await Promise.all([
+      const [{ data: mods }, { data: prog }, { data: thresholdSetting }] = await Promise.all([
         supabase.from('modules').select('*').eq('is_active', true).order('order_index'),
-        supabase.from('student_progress').select('module_id, is_correct').eq('user_id', user.id),
+        supabase
+          .from('student_progress')
+          .select('module_id, is_correct, attempt_kind')
+          .eq('user_id', user.id),
+        supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
       ]);
+
+      if (thresholdSetting?.value?.percent) {
+        setPassingThreshold(Number(thresholdSetting.value.percent));
+      }
 
       const activeMods = mods && mods.length > 0 ? mods : DEFAULT_MODULES;
       setModules(activeMods);
 
       const stats = {};
       (prog || []).forEach((row) => {
-        if (!stats[row.module_id]) stats[row.module_id] = { total: 0, correct: 0 };
+        if (!stats[row.module_id]) {
+          stats[row.module_id] = { total: 0, correct: 0, firstTotal: 0, firstCorrect: 0 };
+        }
         stats[row.module_id].total += 1;
         if (row.is_correct) stats[row.module_id].correct += 1;
+
+        if ((row.attempt_kind || 'first') === 'first') {
+          stats[row.module_id].firstTotal += 1;
+          if (row.is_correct) stats[row.module_id].firstCorrect += 1;
+        }
       });
       setProgressStats(stats);
       setLoading(false);
@@ -110,11 +125,19 @@ export default function Dashboard() {
   const totalCorrect = Object.values(progressStats).reduce((acc, s) => acc + s.correct, 0);
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
+  const isNodePassed = (modId) => {
+    const st = progressStats[modId];
+    if (!st || st.firstTotal === 0) return false;
+    const firstAcc = Math.round((st.firstCorrect / st.firstTotal) * 100);
+    return firstAcc >= passingThreshold;
+  };
+
   const logicalNodes = modules.map((mod, idx) => {
-    const st = progressStats[mod.id] || { total: 0, correct: 0 };
-    const isCompleted = st.correct >= 1;
+    const st = progressStats[mod.id] || { total: 0, correct: 0, firstTotal: 0, firstCorrect: 0 };
+    const firstAcc = st.firstTotal > 0 ? Math.round((st.firstCorrect / st.firstTotal) * 100) : 0;
+    const isCompleted = isNodePassed(mod.id);
     const prevMod = idx > 0 ? modules[idx - 1] : null;
-    const prevCompleted = !prevMod || (progressStats[prevMod.id]?.correct || 0) >= 1;
+    const prevCompleted = !prevMod || isNodePassed(prevMod.id);
 
     const status = isCompleted
       ? 'completed'
@@ -127,6 +150,7 @@ export default function Dashboard() {
       levelNumber: idx + 1,
       offsetX: DUO_WAVE_X[idx % DUO_WAVE_X.length],
       stats: st,
+      firstAcc,
       status,
     };
   });
@@ -180,8 +204,8 @@ export default function Dashboard() {
     {
       id: 'rank',
       value: `${logicalNodes.filter((n) => n.status === 'completed').length}/${logicalNodes.length}`,
-      label: 'Niveles dominados',
-      detail: 'Completa todos los niveles ascendiendo desde la base.',
+      label: 'Retos superados',
+      detail: `Requiere ${passingThreshold}% sin repetición en cada reto.`,
       color: 'text-primary',
       Icon: Award,
     },
@@ -191,7 +215,7 @@ export default function Dashboard() {
     <SidebarShell>
       <div
         ref={mobileRouteRef}
-        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-4 pb-8 md:pb-16"
+        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-10 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
@@ -199,10 +223,10 @@ export default function Dashboard() {
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <section className="lg:col-span-7 space-y-6">
-            <div className="sticky top-1 md:top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
+            <div className="sticky top-0 md:top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
-                  ETAPA 1 · RUTA ASCENDENTE SABER 11°
+                  ETAPA 1 · META POR RETO: {passingThreshold}%
                 </p>
                 <h1 className="text-base sm:text-lg font-black tracking-tight truncate mt-0.5">
                   {currentLiveNode?.title || 'Porcentajes y descuentos'}
@@ -217,7 +241,7 @@ export default function Dashboard() {
                     scrollToBottomStart();
                   }}
                   title="Bajar al Nivel 1 (inicio)"
-                  className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors"
+                  className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
                 >
                   <ArrowDown className="w-4 h-4" />
                 </button>
@@ -249,10 +273,11 @@ export default function Dashboard() {
                 Cargando ruta de niveles...
               </div>
             ) : (
-              <div className="relative flex flex-col items-center py-6 space-y-11 select-none">
-                {ascendingNodes.map((node) => {
+              <div className="relative flex flex-col items-center py-8 space-y-11 select-none">
+                {ascendingNodes.map((node, ascIdx) => {
                   const isOpen = openBubbleId === node.id;
                   const isCurrent = node.id === currentLiveNode?.id;
+                  const openDownward = ascIdx <= 1;
 
                   const btnStyle =
                     node.status === 'completed'
@@ -277,7 +302,7 @@ export default function Dashboard() {
                       key={node.id}
                       style={{ transform: `translateX(${node.offsetX}px)` }}
                       onClick={(e) => e.stopPropagation()}
-                      className="relative flex flex-col items-center"
+                      className={`relative flex flex-col items-center ${isOpen ? 'z-40' : 'z-10'}`}
                     >
                       {node.levelNumber === 2 && (
                         <div
@@ -329,7 +354,7 @@ export default function Dashboard() {
                               stroke="var(--color-primary)"
                               strokeWidth="6"
                               strokeDasharray="276"
-                              strokeDashoffset={276 - (276 * Math.min(accuracy || 25, 100)) / 100}
+                              strokeDashoffset={276 - (276 * Math.min(node.firstAcc || 25, 100)) / 100}
                               strokeLinecap="round"
                             />
                           </svg>
@@ -359,11 +384,15 @@ export default function Dashboard() {
                       {isOpen && (
                         <div
                           style={{ transform: `translateX(calc(-50% - ${node.offsetX}px))` }}
-                          className="duo-speech-bubble absolute bottom-[calc(100%+14px)] left-1/2 z-40 w-72 sm:w-80 bg-primary text-white rounded-2xl p-4 shadow-2xl text-left"
+                          className={`duo-speech-bubble absolute ${
+                            openDownward ? 'top-[calc(100%+12px)]' : 'bottom-[calc(100%+14px)]'
+                          } left-1/2 z-50 w-72 sm:w-80 bg-primary text-white rounded-2xl p-4 shadow-2xl text-left`}
                         >
                           <span
                             style={{ left: `calc(50% + ${node.offsetX}px)` }}
-                            className="absolute -bottom-2 -translate-x-1/2 w-4 h-4 bg-primary rotate-45"
+                            className={`absolute ${
+                              openDownward ? '-top-2' : '-bottom-2'
+                            } -translate-x-1/2 w-4 h-4 bg-primary rotate-45`}
                           />
 
                           <div className="relative z-10">
@@ -374,7 +403,7 @@ export default function Dashboard() {
                               <button
                                 type="button"
                                 onClick={() => setOpenBubbleId(null)}
-                                className="p-0.5 rounded hover:bg-white/15"
+                                className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
                               >
                                 <X className="w-4 h-4" />
                               </button>
@@ -388,13 +417,16 @@ export default function Dashboard() {
                             </p>
 
                             <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
-                              <span>Aciertos: {node.stats.correct}/{node.stats.total}</span>
+                              <span>
+                                Sin repetición: {node.stats.firstCorrect}/{node.stats.firstTotal} ({node.firstAcc}%)
+                              </span>
+                              <span>Meta: {passingThreshold}%</span>
                             </div>
 
                             <div className="mt-3">
                               {node.status === 'locked' ? (
                                 <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
-                                  Completa el Nivel {node.levelNumber - 1} para desbloquear
+                                  Alcanza {passingThreshold}% en el Nivel {node.levelNumber - 1}
                                 </div>
                               ) : (
                                 <Link
@@ -419,7 +451,7 @@ export default function Dashboard() {
               </div>
             )}
 
-            <div ref={bottomAnchorRef} className="flex items-center gap-3 px-2 pt-2">
+            <div className="flex items-center gap-3 px-2 pt-2">
               <div className="h-px flex-1 bg-border" />
               <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
                 Inicio de la Ruta · Nivel 1
