@@ -12,6 +12,7 @@ import {
   Upload,
   FileUp,
   CheckCircle2,
+  XCircle,
   Search,
   ShieldAlert,
   UserPlus,
@@ -20,6 +21,9 @@ import {
   ToggleRight,
   Clock,
   Sliders,
+  Layers,
+  History,
+  Eye,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -49,27 +53,6 @@ const SAMPLE_IMPORT_JSON = JSON.stringify(
       correct_option: 'A',
       explanation_latex: '$40.000 \\times 0,15 = 6.000$.',
     },
-    {
-      module_id: 4,
-      competency: 'Formulación y Ejecución',
-      difficulty: 2,
-      variant_group: 'M4-D2-G99',
-      variant_label: 'A',
-      prompt_latex: 'Calcula el área del rectángulo mostrado en la figura.',
-      visual_type: 'custom_svg',
-      visual_payload: {
-        svg: '<svg viewBox="0 0 220 110"><rect x="30" y="20" width="160" height="70" fill="#7544df22" stroke="#7544df" stroke-width="3"/><text x="110" y="15" text-anchor="middle" font-size="12" fill="currentColor">8 m</text><text x="196" y="60" font-size="12" fill="currentColor">5 m</text></svg>',
-        caption: 'Rectángulo de 8 m por 5 m',
-      },
-      options: [
-        { id: 'A', text: '13 m²' },
-        { id: 'B', text: '26 m²' },
-        { id: 'C', text: '40 m²' },
-        { id: 'D', text: '80 m²' },
-      ],
-      correct_option: 'C',
-      explanation_latex: '$A = 8 \\times 5 = 40\\text{ m}^2$.',
-    },
   ],
   null,
   2
@@ -85,6 +68,7 @@ export default function AdminPanel() {
   const [modules, setModules] = useState([]);
   const [questions, setQuestions] = useState([]);
   const [progressRows, setProgressRows] = useState([]);
+  const [attemptRows, setAttemptRows] = useState([]);
   const [autonomyRows, setAutonomyRows] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [registrationEnabled, setRegistrationEnabled] = useState(true);
@@ -92,6 +76,19 @@ export default function AdminPanel() {
   const [savingThreshold, setSavingThreshold] = useState(false);
   const [togglingReg, setTogglingReg] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Inspeccionar detalle de preguntas y respuestas de un intento específico
+  const [selectedAttemptDetail, setSelectedAttemptDetail] = useState(null);
+
+  // Gestión de Módulos (Crear / Editar / Activar-Desactivar / Eliminar)
+  const [isModModalOpen, setIsModModalOpen] = useState(false);
+  const [editingModId, setEditingModId] = useState(null);
+  const [modCode, setModCode] = useState('');
+  const [modTitle, setModTitle] = useState('');
+  const [modCompetency, setModCompetency] = useState('Interpretación y Representación');
+  const [modDescription, setModDescription] = useState('');
+  const [modActive, setModActive] = useState(false);
+  const [savingMod, setSavingMod] = useState(false);
 
   const [searchStudent, setSearchStudent] = useState('');
   const [filterModule, setFilterModule] = useState('all');
@@ -148,6 +145,7 @@ export default function AdminPanel() {
       { data: mods },
       { data: qs },
       { data: prog },
+      { data: atts },
       { data: autoData },
       { data: regSetting },
       { data: passSetting },
@@ -156,7 +154,8 @@ export default function AdminPanel() {
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
       supabase.from('modules').select('*').order('order_index'),
       supabase.from('questions').select('*').order('module_id').order('variant_group').order('created_at', { ascending: true }),
-      supabase.from('student_progress').select('*').order('answered_at', { ascending: false }).limit(2000),
+      supabase.from('student_progress').select('*').order('answered_at', { ascending: false }).limit(3000),
+      supabase.from('challenge_attempts').select('*').order('created_at', { ascending: false }).limit(1500),
       supabase.from('autonomy_responses').select('*').order('created_at', { ascending: false }).limit(1500),
       supabase.from('app_settings').select('value').eq('key', 'registration_enabled').maybeSingle(),
       supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
@@ -169,6 +168,7 @@ export default function AdminPanel() {
     setModules(mods || []);
     setQuestions(qs || []);
     setProgressRows(prog || []);
+    setAttemptRows(atts || []);
     setAutonomyRows(autoData || []);
     if (regSetting?.value && typeof regSetting.value.enabled === 'boolean') {
       setRegistrationEnabled(regSetting.value.enabled);
@@ -193,6 +193,97 @@ export default function AdminPanel() {
       </SidebarShell>
     );
   }
+
+  // CRUD de Módulos
+  const openCreateModuleModal = () => {
+    const nextNum = modules.length + 1;
+    setEditingModId(null);
+    setModCode(`MOD-${String(nextNum).padStart(2, '0')}`);
+    setModTitle('');
+    setModCompetency('Interpretación y Representación');
+    setModDescription('');
+    setModActive(false); // Inicia inactivo (en gris) mientras se le cargan preguntas
+    setIsModModalOpen(true);
+  };
+
+  const openEditModuleModal = (m) => {
+    setEditingModId(m.id);
+    setModCode(m.code || '');
+    setModTitle(m.title || '');
+    setModCompetency(m.competency || 'Interpretación y Representación');
+    setModDescription(m.description || '');
+    setModActive(Boolean(m.is_active));
+    setIsModModalOpen(true);
+  };
+
+  const handleSaveModule = async (e) => {
+    e.preventDefault();
+    if (!supabase) return;
+    setSavingMod(true);
+
+    if (editingModId) {
+      const { error } = await supabase
+        .from('modules')
+        .update({
+          code: modCode.trim(),
+          title: modTitle.trim(),
+          competency: modCompetency,
+          description: modDescription.trim(),
+          is_active: modActive,
+        })
+        .eq('id', editingModId);
+      setSavingMod(false);
+      if (error) {
+        alert('No se pudo actualizar el módulo: ' + error.message);
+        return;
+      }
+    } else {
+      const maxOrder = modules.reduce((acc, m) => Math.max(acc, Number(m.order_index) || 0), 0);
+      const { error } = await supabase.from('modules').insert({
+        code: modCode.trim() || `MOD-${modules.length + 1}`,
+        title: modTitle.trim(),
+        competency: modCompetency,
+        description: modDescription.trim(),
+        order_index: maxOrder + 1,
+        is_active: modActive,
+      });
+      setSavingMod(false);
+      if (error) {
+        alert('No se pudo crear el módulo: ' + error.message);
+        return;
+      }
+    }
+
+    setIsModModalOpen(false);
+    await loadAllAdminData();
+  };
+
+  const handleToggleModuleActive = async (mod) => {
+    if (!supabase) return;
+    const nextActive = !mod.is_active;
+    const { error } = await supabase
+      .from('modules')
+      .update({ is_active: nextActive })
+      .eq('id', mod.id);
+    if (!error) {
+      setModules((prev) => prev.map((m) => (m.id === mod.id ? { ...m, is_active: nextActive } : m)));
+    } else {
+      alert('No se pudo cambiar el estado del módulo: ' + error.message);
+    }
+  };
+
+  const handleDeleteModule = async (mod) => {
+    if (!supabase) return;
+    if (!window.confirm(`¿Eliminar el módulo "${mod.title}"? Esto borrará también sus preguntas asociadas.`)) {
+      return;
+    }
+    const { error } = await supabase.from('modules').delete().eq('id', mod.id);
+    if (!error) {
+      setModules((prev) => prev.filter((m) => m.id !== mod.id));
+    } else {
+      alert('No se pudo eliminar el módulo: ' + error.message);
+    }
+  };
 
   const handleSaveThreshold = async () => {
     if (!supabase) return;
@@ -306,11 +397,12 @@ export default function AdminPanel() {
   };
 
   const openCreateModal = () => {
+    const firstModId = modules[0]?.id || 1;
     setEditingId(null);
-    setModuleId(1);
+    setModuleId(firstModId);
     setCompetency('Interpretación y Representación');
     setDifficulty(1);
-    setVariantGroup(`M1-D1-G${questions.length + 1}`);
+    setVariantGroup(`M${firstModId}-D1-G${questions.length + 1}`);
     setVariantLabel('A');
     setPromptLatex('');
     setVisualType('none');
@@ -476,11 +568,24 @@ export default function AdminPanel() {
   };
 
   const profileMap = Object.fromEntries(usersList.map((u) => [u.id, u]));
+  const moduleMap = Object.fromEntries(modules.map((m) => [m.id, m]));
 
   const filteredProgress = progressRows.filter((row) => {
     const st = profileMap[row.user_id];
     if (filterModule !== 'all' && String(row.module_id) !== filterModule) return false;
     if (filterDateFrom && row.answered_at < filterDateFrom) return false;
+    if (searchStudent.trim()) {
+      const q = searchStudent.toLowerCase();
+      const matchName = (st?.full_name || '').toLowerCase().includes(q);
+      const matchEmail = (st?.email || '').toLowerCase().includes(q);
+      if (!matchName && !matchEmail) return false;
+    }
+    return true;
+  });
+
+  const filteredAttempts = attemptRows.filter((att) => {
+    const st = profileMap[att.user_id];
+    if (filterModule !== 'all' && String(att.module_id) !== filterModule) return false;
     if (searchStudent.trim()) {
       const q = searchStudent.toLowerCase();
       const matchName = (st?.full_name || '').toLowerCase().includes(q);
@@ -497,6 +602,8 @@ export default function AdminPanel() {
     return m > 0 ? `${m}m ${s}s` : `${s}s`;
   };
 
+  const activeModuleIds = modules.filter((m) => m.is_active !== false).map((m) => m.id);
+
   const studentSummaries = usersList
     .filter((u) => {
       if (!searchStudent.trim()) return true;
@@ -509,31 +616,40 @@ export default function AdminPanel() {
     .map((u) => {
       const rows = filteredProgress.filter((r) => r.user_id === u.id);
       const firstAttempts = rows.filter((r) => (r.attempt_kind || 'first') === 'first');
-      const firstCorrect = firstAttempts.filter((r) => r.is_correct).length;
+      const denom = firstAttempts.length > 0 ? firstAttempts.length : rows.length;
+      const numer =
+        firstAttempts.length > 0
+          ? firstAttempts.filter((r) => r.is_correct).length
+          : rows.filter((r) => r.is_correct).length;
       const retries = rows.filter((r) => r.attempt_kind === 'retry');
-      const correct = rows.filter((r) => r.is_correct).length;
       const totalSeconds = rows.reduce((acc, r) => acc + (Number(r.time_spent_seconds) || 0), 0);
       const avgSeconds = rows.length > 0 ? Math.round(totalSeconds / rows.length) : 0;
-      const completedModules = [1, 2, 3, 4, 5].filter((mId) => {
+
+      const completedModules = activeModuleIds.filter((mId) => {
+        const passedInAttempt = attemptRows.some(
+          (a) => a.user_id === u.id && a.module_id === mId && a.passed
+        );
+        if (passedInAttempt) return true;
         const modFirst = firstAttempts.filter((r) => r.module_id === mId);
-        if (modFirst.length === 0) return false;
-        const modFirstOk = modFirst.filter((r) => r.is_correct).length;
-        return Math.round((modFirstOk / modFirst.length) * 100) >= passingThreshold;
+        const modRows = modFirst.length > 0 ? modFirst : rows.filter((r) => r.module_id === mId);
+        if (modRows.length === 0) return false;
+        const modOk = modRows.filter((r) => r.is_correct).length;
+        return Math.round((modOk / modRows.length) * 100) >= passingThreshold;
       }).length;
-      const firstTryPct =
-        firstAttempts.length > 0 ? Number(((firstCorrect / firstAttempts.length) * 100).toFixed(1)) : 0;
+
+      const firstTryPct = denom > 0 ? Number(((numer / denom) * 100).toFixed(1)) : 0;
 
       return {
         ...u,
         attempts: rows.length,
-        firstCount: firstAttempts.length,
-        firstCorrect,
+        firstCount: denom,
+        firstCorrect: numer,
         firstTryPct,
         retryCount: retries.length,
-        correct,
         totalSeconds,
         avgSeconds,
         completedModules,
+        totalActiveMods: Math.max(activeModuleIds.length, 1),
       };
     });
 
@@ -546,7 +662,7 @@ export default function AdminPanel() {
       Institucion: s.institution,
       Grado: s.grade,
       Rol: s.role,
-      Retos_Superados_Meta: `${s.completedModules} de 5`,
+      Retos_Superados_Meta: `${s.completedModules} de ${s.totalActiveMods}`,
       Puntaje_XP: s.xp,
       Primer_Intento_Total: s.firstCount,
       Primer_Intento_Aciertos: s.firstCorrect,
@@ -558,22 +674,32 @@ export default function AdminPanel() {
     }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet1Data), 'Consolidado_Avance');
 
-    const sheet2Data = filteredProgress.map((r) => {
-      const st = profileMap[r.user_id] || {};
-      return {
-        Fecha_Hora_UTC: r.answered_at,
-        Estudiante: st.full_name || 'N/A',
-        Usuario: st.email || r.user_id,
-        Modulo_ID: r.module_id,
-        Nivel_Dificultad: r.level_number || 1,
-        Tipo_Intento: r.attempt_kind || 'first',
-        Uso_Guia_Teorica: r.used_guide ? 'Sí' : 'No',
-        Respuesta_Ingresada: r.selected_option,
-        Resultado: r.is_correct ? 'Correcto' : 'Incorrecto',
-        Tiempo_Invertido_Seg: r.time_spent_seconds || 0,
-      };
+    const sheet2Data = [];
+    filteredAttempts.forEach((att) => {
+      const st = profileMap[att.user_id] || {};
+      const mod = moduleMap[att.module_id] || {};
+      const items = Array.isArray(att.answers_detail) ? att.answers_detail : [];
+      items.forEach((item, idx) => {
+        sheet2Data.push({
+          Fecha_Intento: att.created_at,
+          Estudiante: st.full_name || 'N/A',
+          Usuario: st.email || att.user_id,
+          Modulo: mod.title || `Módulo ${att.module_id}`,
+          Intento_Num: att.attempt_number || 1,
+          Estado_Intento: att.status === 'exited' ? 'Salió antes de terminar' : 'Completado',
+          Pregunta_Num: idx + 1,
+          Enunciado: item.prompt,
+          Respuesta_Estudiante: item.selectedText || item.selectedOption,
+          Respuesta_Correcta: item.correctOption,
+          Resultado: item.isCorrect ? 'Correcto' : 'Incorrecto',
+        });
+      });
     });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sheet2Data), 'Detalle_Intentos_Tiempos');
+    XLSX.utils.book_append_sheet(
+      wb,
+      XLSX.utils.json_to_sheet(sheet2Data.length ? sheet2Data : [{ Nota: 'Sin intentos registrados aún' }]),
+      'Intentos_Y_Respuestas'
+    );
 
     const sheet3Data = autonomyRows.map((a) => {
       const st = profileMap[a.user_id] || {};
@@ -603,7 +729,7 @@ export default function AdminPanel() {
           <div>
             <h1 className="text-lg sm:text-xl font-black">Panel Docente e Investigación</h1>
             <p className="text-xs text-muted">
-              Banco de variantes isomórficas, subida de recursos visuales, umbral por reto y analítica.
+              Módulos y niveles, variantes isomórficas, historial de intentos y exportación.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -648,6 +774,7 @@ export default function AdminPanel() {
           </div>
         </div>
 
+        {/* Umbral por reto */}
         <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2.5">
             <Sliders className="w-4 h-4 text-primary shrink-0" />
@@ -680,6 +807,7 @@ export default function AdminPanel() {
           </div>
         </div>
 
+        {/* Pestañas */}
         <div className="flex flex-wrap gap-2 border-b border-border pb-2.5 text-xs">
           <button
             type="button"
@@ -691,7 +819,33 @@ export default function AdminPanel() {
             }`}
           >
             <BarChart3 className="w-4 h-4" />
-            Avance y Tiempos ({filteredProgress.length})
+            Consolidado ({studentSummaries.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('intentos')}
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'intentos'
+                ? 'bg-primary text-white'
+                : 'bg-surface border border-border text-muted hover:text-text'
+            }`}
+          >
+            <History className="w-4 h-4" />
+            Intentos y Respuestas ({filteredAttempts.length})
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('modulos')}
+            className={`px-3.5 py-2 rounded-xl font-bold flex items-center gap-1.5 transition-colors cursor-pointer ${
+              activeTab === 'modulos'
+                ? 'bg-primary text-white'
+                : 'bg-surface border border-border text-muted hover:text-text'
+            }`}
+          >
+            <Layers className="w-4 h-4" />
+            Módulos / Niveles ({modules.length})
           </button>
 
           <button
@@ -704,7 +858,7 @@ export default function AdminPanel() {
             }`}
           >
             <FileQuestion className="w-4 h-4" />
-            Banco y Variantes ({questions.length})
+            Banco ({questions.length})
           </button>
 
           <button
@@ -717,7 +871,7 @@ export default function AdminPanel() {
             }`}
           >
             <BrainCircuit className="w-4 h-4" />
-            Autonomía Anexo A ({autonomyRows.length})
+            Autonomía ({autonomyRows.length})
           </button>
 
           <button
@@ -730,7 +884,7 @@ export default function AdminPanel() {
             }`}
           >
             <Users className="w-4 h-4" />
-            Usuarios y Acceso ({usersList.length})
+            Usuarios ({usersList.length})
           </button>
 
           {isAdmin && (
@@ -810,7 +964,7 @@ export default function AdminPanel() {
                   </thead>
                   <tbody className="divide-y divide-border">
                     {studentSummaries.map((st) => {
-                      const routePct = Math.round((st.completedModules / 5) * 100);
+                      const routePct = Math.round((st.completedModules / st.totalActiveMods) * 100);
                       const meetsGoal = st.firstTryPct >= passingThreshold;
                       return (
                         <tr key={st.id} className="hover:bg-th-subtle/50">
@@ -820,7 +974,7 @@ export default function AdminPanel() {
                           </td>
                           <td className="px-4 py-2.5 min-w-[140px]">
                             <div className="flex items-center justify-between text-[11px] font-bold mb-1">
-                              <span>{st.completedModules}/5 retos</span>
+                              <span>{st.completedModules}/{st.totalActiveMods} retos</span>
                               <span>{routePct}%</span>
                             </div>
                             <div className="w-full h-2 bg-bg rounded-full overflow-hidden">
@@ -843,6 +997,184 @@ export default function AdminPanel() {
                             </span>
                           </td>
                           <td className="px-4 py-2.5 text-right font-black text-primary">{st.xp}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === 'intentos' ? (
+          /* HISTORIAL DE INTENTOS CON INSPECCIÓN DE PREGUNTA Y RESPUESTA DEL ESTUDIANTE */
+          <div className="space-y-4">
+            <div className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row gap-2.5 text-xs">
+              <div className="flex-1">
+                <input
+                  type="text"
+                  value={searchStudent}
+                  onChange={(e) => setSearchStudent(e.target.value)}
+                  placeholder="Filtrar por estudiante..."
+                  className="w-full px-3 py-2 rounded-xl bg-bg border border-border"
+                />
+              </div>
+              <select
+                value={filterModule}
+                onChange={(e) => setFilterModule(e.target.value)}
+                className="px-3 py-2 rounded-xl bg-bg border border-border"
+              >
+                <option value="all">Todos los módulos</option>
+                {modules.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.code} · {m.title}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto max-h-[60vh]">
+                <table className="w-full text-xs text-left border-collapse tabular-nums">
+                  <thead className="bg-th-subtle text-text font-bold border-b border-border sticky top-0">
+                    <tr>
+                      <th className="px-4 py-3">Fecha</th>
+                      <th className="px-4 py-3">Estudiante</th>
+                      <th className="px-4 py-3">Módulo / Reto</th>
+                      <th className="px-4 py-3">Intento</th>
+                      <th className="px-4 py-3">Resultado</th>
+                      <th className="px-4 py-3 text-right">Preguntas</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {filteredAttempts.map((att) => {
+                      const st = profileMap[att.user_id];
+                      const mod = moduleMap[att.module_id];
+                      return (
+                        <tr key={att.id} className="hover:bg-th-subtle/50">
+                          <td className="px-4 py-2.5 text-muted whitespace-nowrap">
+                            {new Date(att.created_at).toLocaleString('es-CO')}
+                          </td>
+                          <td className="px-4 py-2.5 font-bold">{st?.full_name || 'Estudiante'}</td>
+                          <td className="px-4 py-2.5">{mod?.title || `Módulo ${att.module_id}`}</td>
+                          <td className="px-4 py-2.5">
+                            <span className="font-extrabold">#{att.attempt_number || 1}</span>{' '}
+                            <span className="text-[11px] text-muted">
+                              ({att.status === 'exited' ? 'Salió antes de cerrar' : 'Completado'})
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 font-extrabold">
+                            <span className={att.passed ? 'text-emerald-500' : 'text-amber-500'}>
+                              {att.correct_count}/{att.total_count} ({att.score_pct}%)
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedAttemptDetail({ ...att, studentName: st?.full_name, moduleTitle: mod?.title })}
+                              className="px-3 py-1.5 rounded-lg bg-primary-soft text-primary font-extrabold inline-flex items-center gap-1 hover:bg-primary/20 cursor-pointer"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              <span>Ver respuestas</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredAttempts.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-muted">
+                          Los intentos se guardan al finalizar un reto o al salir tras responder preguntas.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        ) : activeTab === 'modulos' ? (
+          /* GESTIÓN DE MÓDULOS Y NIVELES (CREAR, RENOMBRAR, ACTIVAR/DESACTIVAR EN GRIS, ELIMINAR) */
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted">
+                Los módulos desactivados aparecen en <strong>gris</strong> en la ruta y quedan ocultos para los estudiantes mientras cargas sus preguntas.
+              </p>
+              <button
+                type="button"
+                onClick={openCreateModuleModal}
+                className="px-4 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Nuevo Módulo / Nivel</span>
+              </button>
+            </div>
+
+            <div className="bg-surface border border-border rounded-2xl overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse tabular-nums">
+                  <thead className="bg-th-subtle text-text font-bold border-b border-border">
+                    <tr>
+                      <th className="px-4 py-3">Orden</th>
+                      <th className="px-4 py-3">Código</th>
+                      <th className="px-4 py-3">Nombre del Módulo</th>
+                      <th className="px-4 py-3">Preguntas</th>
+                      <th className="px-4 py-3">Estado</th>
+                      <th className="px-4 py-3 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {modules.map((m, idx) => {
+                      const qCount = questions.filter((q) => q.module_id === m.id).length;
+                      return (
+                        <tr key={m.id} className={!m.is_active ? 'opacity-65 bg-bg/50' : 'hover:bg-th-subtle/50'}>
+                          <td className="px-4 py-3 font-black">Nivel {idx + 1}</td>
+                          <td className="px-4 py-3 font-bold text-primary">{m.code}</td>
+                          <td className="px-4 py-3">
+                            <p className="font-extrabold">{m.title}</p>
+                            <p className="text-[11px] text-muted">{m.competency}</p>
+                          </td>
+                          <td className="px-4 py-3 font-bold">{qCount} ítems</td>
+                          <td className="px-4 py-3">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleModuleActive(m)}
+                              className={`px-2.5 py-1 rounded-lg font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
+                                m.is_active
+                                  ? 'bg-emerald-500/15 text-emerald-500'
+                                  : 'bg-zinc-500/20 text-zinc-400'
+                              }`}
+                            >
+                              {m.is_active ? (
+                                <>
+                                  <ToggleRight className="w-4 h-4" />
+                                  <span>Activo</span>
+                                </>
+                              ) : (
+                                <>
+                                  <ToggleLeft className="w-4 h-4" />
+                                  <span>Inactivo (Gris)</span>
+                                </>
+                              )}
+                            </button>
+                          </td>
+                          <td className="px-4 py-3 text-right whitespace-nowrap space-x-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditModuleModal(m)}
+                              title="Editar nombre y detalles"
+                              className="p-1.5 rounded-lg bg-th-subtle hover:bg-primary-soft text-primary inline-flex cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteModule(m)}
+                              title="Eliminar módulo"
+                              className="p-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-500 inline-flex cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -962,13 +1294,6 @@ export default function AdminPanel() {
                       </tr>
                     );
                   })}
-                  {autonomyRows.length === 0 && (
-                    <tr>
-                      <td colSpan={5} className="px-4 py-8 text-center text-muted">
-                        Aún no hay respuestas de autonomía registradas.
-                      </td>
-                    </tr>
-                  )}
                 </tbody>
               </table>
             </div>
@@ -1086,7 +1411,142 @@ export default function AdminPanel() {
         )}
       </main>
 
-      {/* MODAL CREAR / EDITAR / DUPLICAR PREGUNTA CON SUBIDA DE IMAGEN, SVG Y HTML */}
+      {/* MODAL DETALLE DE PREGUNTAS Y RESPUESTAS DE UN INTENTO */}
+      <ModalPortal isOpen={Boolean(selectedAttemptDetail)} onClose={() => setSelectedAttemptDetail(null)}>
+        <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
+          <div>
+            <p className="font-extrabold text-sm">
+              {selectedAttemptDetail?.studentName || 'Estudiante'} · Intento #{selectedAttemptDetail?.attempt_number || 1}
+            </p>
+            <p className="text-[11px] text-muted">
+              {selectedAttemptDetail?.moduleTitle} · {selectedAttemptDetail?.score_pct}%
+            </p>
+          </div>
+          <button onClick={() => setSelectedAttemptDetail(null)} className="p-1 rounded hover:bg-surface cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 overflow-y-auto space-y-3 text-xs max-h-[70vh]">
+          {(selectedAttemptDetail?.answers_detail || []).map((item, idx) => (
+            <div
+              key={idx}
+              className={`p-3.5 rounded-2xl border space-y-1.5 ${
+                item.isCorrect
+                  ? 'border-emerald-500/35 bg-emerald-500/10'
+                  : 'border-rose-500/35 bg-rose-500/10'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-black">Pregunta {idx + 1}</span>
+                {item.isCorrect ? (
+                  <span className="text-emerald-500 font-extrabold inline-flex items-center gap-1">
+                    <CheckCircle2 className="w-4 h-4" /> Correcta
+                  </span>
+                ) : (
+                  <span className="text-rose-500 font-extrabold inline-flex items-center gap-1">
+                    <XCircle className="w-4 h-4" /> Incorrecta
+                  </span>
+                )}
+              </div>
+              <div className="font-semibold">
+                <MathRenderer text={item.prompt} />
+              </div>
+              <p>
+                <strong>Respondió:</strong> {item.selectedText || item.selectedOption}
+              </p>
+              <p className="text-muted">
+                <strong>Respuesta esperada:</strong> {item.correctOption}
+              </p>
+            </div>
+          ))}
+        </div>
+      </ModalPortal>
+
+      {/* MODAL CREAR / EDITAR MÓDULO */}
+      <ModalPortal isOpen={isModModalOpen} onClose={() => setIsModModalOpen(false)}>
+        <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
+          <span className="font-bold text-sm flex items-center gap-1.5">
+            <Layers className="w-4 h-4 text-primary" />
+            {editingModId ? 'Editar Módulo / Nivel' : 'Crear Nuevo Módulo / Nivel'}
+          </span>
+          <button onClick={() => setIsModModalOpen(false)} className="p-1 rounded hover:bg-surface cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSaveModule} className="p-5 space-y-3 text-xs">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div>
+              <label className="block font-semibold mb-1">Código</label>
+              <input
+                type="text"
+                required
+                value={modCode}
+                onChange={(e) => setModCode(e.target.value)}
+                placeholder="MOD-06"
+                className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+            <div className="col-span-2">
+              <label className="block font-semibold mb-1">Nombre del Módulo / Reto</label>
+              <input
+                type="text"
+                required
+                value={modTitle}
+                onChange={(e) => setModTitle(e.target.value)}
+                placeholder="Ej: Razones, proporciones y escalas"
+                className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Competencia Saber 11°</label>
+            <select
+              value={modCompetency}
+              onChange={(e) => setModCompetency(e.target.value)}
+              className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+            >
+              <option value="Interpretación y Representación">Interpretación y Representación</option>
+              <option value="Formulación y Ejecución">Formulación y Ejecución</option>
+              <option value="Argumentación">Argumentación</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block font-semibold mb-1">Descripción breve</label>
+            <textarea
+              rows={2}
+              value={modDescription}
+              onChange={(e) => setModDescription(e.target.value)}
+              placeholder="Describe qué evaluará este nivel..."
+              className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 font-bold cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={modActive}
+              onChange={(e) => setModActive(e.target.checked)}
+              className="rounded"
+            />
+            <span>Activar módulo para estudiantes (si queda desmarcado, sale en gris mientras cargas preguntas)</span>
+          </label>
+
+          <div className="pt-2 flex justify-end gap-2">
+            <button type="button" onClick={() => setIsModModalOpen(false)} className="px-3 py-2 rounded-lg border border-border">
+              Cancelar
+            </button>
+            <button type="submit" disabled={savingMod} className="px-4 py-2 rounded-lg bg-primary text-white font-semibold cursor-pointer">
+              {savingMod ? 'Guardando...' : editingModId ? 'Guardar cambios' : 'Crear módulo'}
+            </button>
+          </div>
+        </form>
+      </ModalPortal>
+
+      {/* MODAL CREAR / EDITAR / DUPLICAR PREGUNTA */}
       <ModalPortal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">
@@ -1116,7 +1576,7 @@ export default function AdminPanel() {
               >
                 {modules.map((m) => (
                   <option key={m.id} value={m.id}>
-                    {m.code}
+                    {m.code} · {m.title}
                   </option>
                 ))}
               </select>
@@ -1339,7 +1799,7 @@ export default function AdminPanel() {
         </form>
       </ModalPortal>
 
-      {/* MODAL IMPORTAR PREGUNTAS DESDE JSON + EJEMPLO DE ESTRUCTURA */}
+      {/* MODAL IMPORTAR JSON */}
       <ModalPortal isOpen={isImportOpen} onClose={() => setIsImportOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">

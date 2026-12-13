@@ -48,6 +48,11 @@ export default function ModuleView() {
   const [sessionTotalUnique, setSessionTotalUnique] = useState(0);
   const [dockAnimKey, setDockAnimKey] = useState(0);
 
+  // Registro detallado del intento actual (se guarda al completar o al salir tras responder >= 1 ítem)
+  const attemptAnswersRef = useRef([]);
+  const attemptSavedRef = useRef(false);
+  const attemptNumberRef = useRef(1);
+
   const questionStartRef = useRef(Date.now());
   const [elapsedSec, setElapsedSec] = useState(0);
 
@@ -85,20 +90,32 @@ export default function ModuleView() {
     const loadModule = async () => {
       setLoading(true);
       if (!supabase) return;
-      const [{ data: mod }, { data: qs }, { data: thresholdSetting }] = await Promise.all([
-        supabase.from('modules').select('*').eq('id', moduleId).single(),
-        supabase
-          .from('questions')
-          .select('*')
-          .eq('module_id', moduleId)
-          .order('difficulty', { ascending: true })
-          .order('created_at', { ascending: true }),
-        supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
-      ]);
+      const [{ data: mod }, { data: qs }, { data: thresholdSetting }, { data: prevAttempts }] =
+        await Promise.all([
+          supabase.from('modules').select('*').eq('id', moduleId).single(),
+          supabase
+            .from('questions')
+            .select('*')
+            .eq('module_id', moduleId)
+            .order('difficulty', { ascending: true })
+            .order('created_at', { ascending: true }),
+          supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
+          user
+            ? supabase
+                .from('challenge_attempts')
+                .select('id')
+                .eq('user_id', user.id)
+                .eq('module_id', moduleId)
+            : Promise.resolve({ data: [] }),
+        ]);
 
       if (thresholdSetting?.value?.percent) {
         setPassingThreshold(Number(thresholdSetting.value.percent));
       }
+
+      attemptNumberRef.current = (prevAttempts?.length || 0) + 1;
+      attemptAnswersRef.current = [];
+      attemptSavedRef.current = false;
 
       const { groups, selectedDeck } = buildSessionDeck(qs || []);
 
@@ -124,7 +141,7 @@ export default function ModuleView() {
     };
 
     loadModule();
-  }, [moduleId]);
+  }, [moduleId, user]);
 
   const currentQuestion = questions[currentIndex];
   const hasMultipleChoice = Array.isArray(currentQuestion?.options) && currentQuestion.options.length > 0;
@@ -150,6 +167,42 @@ export default function ModuleView() {
     return normalizeNumeric(numericAnswer) === normalizeNumeric(currentQuestion.correct_option);
   };
 
+  const persistAttemptSnapshot = async (statusLabel = 'completed') => {
+    if (!supabase || !user || attemptSavedRef.current) return;
+    const details = attemptAnswersRef.current;
+    if (!details || details.length === 0) return;
+
+    attemptSavedRef.current = true;
+    const firstDetails = details.filter((d) => !d.isRetry);
+    const totalCount = firstDetails.length > 0 ? firstDetails.length : details.length;
+    const correctCount =
+      firstDetails.length > 0
+        ? firstDetails.filter((d) => d.isCorrect).length
+        : details.filter((d) => d.isCorrect).length;
+    const scorePct = totalCount > 0 ? Number(((correctCount / totalCount) * 100).toFixed(1)) : 0;
+    const passed = scorePct >= passingThreshold;
+
+    await supabase.from('challenge_attempts').insert({
+      user_id: user.id,
+      module_id: moduleId,
+      attempt_number: attemptNumberRef.current,
+      status: statusLabel,
+      correct_count: correctCount,
+      total_count: totalCount,
+      score_pct: scorePct,
+      passed,
+      answers_detail: details,
+    });
+  };
+
+  const handleExitToRoute = async () => {
+    // Si el estudiante respondió al menos 1 pregunta y se sale antes de terminar, guardar el intento como 'exited'
+    if (attemptAnswersRef.current.length > 0 && !attemptSavedRef.current) {
+      await persistAttemptSnapshot('exited');
+    }
+    navigate('/');
+  };
+
   const handleVerify = async () => {
     if (submitted || !currentQuestion) return;
     if (hasMultipleChoice && !selected) return;
@@ -162,6 +215,22 @@ export default function ModuleView() {
 
     const isCorrect = checkAnswerIsCorrect();
     const chosenVal = hasMultipleChoice ? selected : numericAnswer.trim();
+    const chosenOptionObj = hasMultipleChoice
+      ? currentQuestion.options.find((o) => o.id === selected)
+      : null;
+
+    attemptAnswersRef.current.push({
+      questionId: currentQuestion.id,
+      variantGroup: currentQuestion.variant_group || '',
+      variantLabel: currentQuestion.variant_label || 'A',
+      prompt: currentQuestion.prompt_latex,
+      selectedOption: chosenVal,
+      selectedText: chosenOptionObj ? `${chosenVal}: ${chosenOptionObj.text}` : chosenVal,
+      correctOption: currentQuestion.correct_option,
+      isCorrect,
+      isRetry,
+      timeSpentSeconds: spentSeconds,
+    });
 
     if (soundEnabled) {
       if (isCorrect) playSuccessSound();
@@ -214,9 +283,10 @@ export default function ModuleView() {
     setElapsedSec(0);
   };
 
-  const finishChallenge = () => {
+  const finishChallenge = async () => {
     setLevelCompleted(true);
     if (soundEnabled) playLevelCompleteSound();
+    await persistAttemptSnapshot('completed');
   };
 
   const advanceToNextQuestion = () => {
@@ -275,6 +345,10 @@ export default function ModuleView() {
   };
 
   const handleRestartLevel = () => {
+    attemptNumberRef.current += 1;
+    attemptAnswersRef.current = [];
+    attemptSavedRef.current = false;
+
     const allQs = Object.values(allVariantsByGroup).flat();
     const { selectedDeck } = buildSessionDeck(allQs);
     setQuestions(selectedDeck);
@@ -319,14 +393,15 @@ export default function ModuleView() {
           } w-full flex-1 flex flex-col mx-auto px-3 sm:px-6 pt-3 transition-all duration-200`}
         >
           <div className="flex items-center gap-2.5 shrink-0">
-            <Link
-              to="/"
+            <button
+              type="button"
+              onClick={handleExitToRoute}
               aria-label="Salir a la ruta"
-              title="Volver a la ruta"
-              className="p-2 rounded-xl text-muted hover:text-text hover:bg-surface transition-colors shrink-0"
+              title="Guardar avance y volver a la ruta"
+              className="p-2 rounded-xl text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
-            </Link>
+            </button>
 
             <div className="flex-1 h-3.5 bg-surface rounded-full overflow-hidden p-0.5">
               <div
@@ -417,8 +492,8 @@ export default function ModuleView() {
                       }`}
                     >
                       {passedRequirement
-                        ? `¡Reto Superado! (${achievedPct}% sin repetición · Nivel siguiente desbloqueado)`
-                        : `Meta requerida para avanzar: ${passingThreshold}% sin repetición`}
+                        ? `¡Reto Superado! (${achievedPct}% sin repetición · Intento #${attemptNumberRef.current} guardado)`
+                        : `Meta requerida para avanzar: ${passingThreshold}% sin repetición (Intento #${attemptNumberRef.current} guardado)`}
                     </span>
                     <h2 className="text-2xl sm:text-3xl font-black tracking-tight">
                       {moduleInfo?.title || 'Reto finalizado'}
@@ -575,7 +650,7 @@ export default function ModuleView() {
                 </div>
               ) : (
                 <div className="my-auto p-6 text-center bg-surface rounded-2xl text-sm text-muted">
-                  Ejecuta el script <code>seed_questions_60.sql</code> en Supabase para cargar los retos de este módulo.
+                  Este reto aún no tiene preguntas cargadas en Supabase.
                 </div>
               )}
             </div>

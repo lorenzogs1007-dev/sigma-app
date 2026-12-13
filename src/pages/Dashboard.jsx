@@ -32,6 +32,7 @@ const DEFAULT_MODULES = [
     title: 'Porcentajes y descuentos',
     competency: 'Interpretación y Representación',
     description: 'Compara ofertas, calcula descuentos sucesivos y justifica decisiones.',
+    is_active: true,
   },
   {
     id: 2,
@@ -39,6 +40,7 @@ const DEFAULT_MODULES = [
     title: 'Ecuaciones y equivalencia',
     competency: 'Formulación y Ejecución',
     description: 'Modela situaciones cotidianas con ecuaciones lineales y valida soluciones.',
+    is_active: true,
   },
   {
     id: 3,
@@ -46,6 +48,7 @@ const DEFAULT_MODULES = [
     title: 'Funciones y relaciones',
     competency: 'Interpretación y Representación',
     description: 'Analiza tablas, tasas de cambio, gráficas y modelos lineales.',
+    is_active: true,
   },
   {
     id: 4,
@@ -53,6 +56,7 @@ const DEFAULT_MODULES = [
     title: 'Áreas y perímetros',
     competency: 'Formulación y Ejecución',
     description: 'Resuelve problemas geométricos de perímetros, áreas y escalamiento en SVG.',
+    is_active: true,
   },
   {
     id: 5,
@@ -60,6 +64,7 @@ const DEFAULT_MODULES = [
     title: 'Estadística y probabilidad',
     competency: 'Argumentación',
     description: 'Interpreta tablas de frecuencia, gráficas de barras, media y probabilidad.',
+    is_active: true,
   },
 ];
 
@@ -71,6 +76,7 @@ export default function Dashboard() {
 
   const [modules, setModules] = useState(DEFAULT_MODULES);
   const [progressStats, setProgressStats] = useState({});
+  const [passedFromAttempts, setPassedFromAttempts] = useState({});
   const [passingThreshold, setPassingThreshold] = useState(80);
   const [openBubbleId, setOpenBubbleId] = useState(null);
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
@@ -85,21 +91,34 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
-      const [{ data: mods }, { data: prog }, { data: thresholdSetting }] = await Promise.all([
-        supabase.from('modules').select('*').eq('is_active', true).order('order_index'),
-        supabase
-          .from('student_progress')
-          .select('module_id, is_correct, attempt_kind')
-          .eq('user_id', user.id),
-        supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
-      ]);
+      const [{ data: mods }, { data: prog }, { data: thresholdSetting }, { data: attempts }] =
+        await Promise.all([
+          supabase.from('modules').select('*').order('order_index'),
+          supabase
+            .from('student_progress')
+            .select('module_id, is_correct, attempt_kind')
+            .eq('user_id', user.id),
+          supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
+          supabase
+            .from('challenge_attempts')
+            .select('module_id, passed, score_pct')
+            .eq('user_id', user.id),
+        ]);
 
       if (thresholdSetting?.value?.percent) {
         setPassingThreshold(Number(thresholdSetting.value.percent));
       }
 
-      const activeMods = mods && mods.length > 0 ? mods : DEFAULT_MODULES;
-      setModules(activeMods);
+      // Mostrar módulos activos a estudiantes, o todos (activos e inactivos en gris) a docentes/admin
+      const rawMods = mods && mods.length > 0 ? mods : DEFAULT_MODULES;
+      const visibleMods = isStaff ? rawMods : rawMods.filter((m) => m.is_active !== false);
+      setModules(visibleMods.length > 0 ? visibleMods : DEFAULT_MODULES);
+
+      const passedMap = {};
+      (attempts || []).forEach((att) => {
+        if (att.passed) passedMap[att.module_id] = true;
+      });
+      setPassedFromAttempts(passedMap);
 
       const stats = {};
       (prog || []).forEach((row) => {
@@ -109,7 +128,8 @@ export default function Dashboard() {
         stats[row.module_id].total += 1;
         if (row.is_correct) stats[row.module_id].correct += 1;
 
-        if ((row.attempt_kind || 'first') === 'first') {
+        const kind = row.attempt_kind || 'first';
+        if (kind === 'first') {
           stats[row.module_id].firstTotal += 1;
           if (row.is_correct) stats[row.module_id].firstCorrect += 1;
         }
@@ -119,27 +139,36 @@ export default function Dashboard() {
     };
 
     loadData();
-  }, [user]);
+  }, [user, isStaff]);
 
   const totalAnswered = Object.values(progressStats).reduce((acc, s) => acc + s.total, 0);
   const totalCorrect = Object.values(progressStats).reduce((acc, s) => acc + s.correct, 0);
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
   const isNodePassed = (modId) => {
+    if (passedFromAttempts[modId]) return true;
     const st = progressStats[modId];
-    if (!st || st.firstTotal === 0) return false;
-    const firstAcc = Math.round((st.firstCorrect / st.firstTotal) * 100);
-    return firstAcc >= passingThreshold;
+    if (!st) return false;
+    const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
+    const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
+    if (denom === 0) return false;
+    return Math.round((numer / denom) * 100) >= passingThreshold;
   };
 
   const logicalNodes = modules.map((mod, idx) => {
+    const isInactive = mod.is_active === false;
     const st = progressStats[mod.id] || { total: 0, correct: 0, firstTotal: 0, firstCorrect: 0 };
-    const firstAcc = st.firstTotal > 0 ? Math.round((st.firstCorrect / st.firstTotal) * 100) : 0;
-    const isCompleted = isNodePassed(mod.id);
+    const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
+    const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
+    const firstAcc = denom > 0 ? Math.round((numer / denom) * 100) : 0;
+
+    const isCompleted = !isInactive && isNodePassed(mod.id);
     const prevMod = idx > 0 ? modules[idx - 1] : null;
     const prevCompleted = !prevMod || isNodePassed(prevMod.id);
 
-    const status = isCompleted
+    const status = isInactive
+      ? 'inactive'
+      : isCompleted
       ? 'completed'
       : prevCompleted || isStaff
       ? 'live'
@@ -156,7 +185,10 @@ export default function Dashboard() {
   });
 
   const ascendingNodes = [...logicalNodes].reverse();
-  const currentLiveNode = logicalNodes.find((n) => n.status === 'live') || logicalNodes[0];
+  const currentLiveNode =
+    logicalNodes.find((n) => n.status === 'live') ||
+    logicalNodes.find((n) => n.status !== 'inactive') ||
+    logicalNodes[0];
 
   const scrollToBottomStart = () => {
     if (window.innerWidth < 768 && mobileRouteRef.current) {
@@ -175,6 +207,8 @@ export default function Dashboard() {
       }
     }
   }, [loading]);
+
+  const activeNodes = logicalNodes.filter((n) => n.status !== 'inactive');
 
   const topStats = [
     {
@@ -197,13 +231,13 @@ export default function Dashboard() {
       id: 'streak',
       value: totalAnswered,
       label: 'Retos resueltos',
-      detail: 'Total de ejercicios practicados en los módulos Saber 11°.',
+      detail: 'Total de ejercicios practicados en los retos.',
       color: 'text-orange-500',
       Icon: Flame,
     },
     {
       id: 'rank',
-      value: `${logicalNodes.filter((n) => n.status === 'completed').length}/${logicalNodes.length}`,
+      value: `${activeNodes.filter((n) => n.status === 'completed').length}/${activeNodes.length}`,
       label: 'Retos superados',
       detail: `Requiere ${passingThreshold}% sin repetición en cada reto.`,
       color: 'text-primary',
@@ -226,7 +260,7 @@ export default function Dashboard() {
             <div className="sticky top-0 md:top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
-                  ETAPA 1 · META POR RETO: {passingThreshold}%
+                  RUTA ASCENDENTE · META POR RETO: {passingThreshold}%
                 </p>
                 <h1 className="text-base sm:text-lg font-black tracking-tight truncate mt-0.5">
                   {currentLiveNode?.title || 'Porcentajes y descuentos'}
@@ -263,7 +297,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-3 px-2 pt-2">
               <div className="h-px flex-1 bg-border" />
               <span className="text-[11px] font-extrabold text-muted uppercase tracking-wider">
-                Cima · Estadística y Probabilidad
+                Cima · Nivel {logicalNodes.length}
               </span>
               <div className="h-px flex-1 bg-border" />
             </div>
@@ -280,14 +314,18 @@ export default function Dashboard() {
                   const openDownward = ascIdx <= 1;
 
                   const btnStyle =
-                    node.status === 'completed'
+                    node.status === 'inactive'
+                      ? 'bg-zinc-600/35 text-zinc-400 opacity-60 grayscale'
+                      : node.status === 'completed'
                       ? 'duo-btn-completed text-white'
                       : node.status === 'live'
                       ? 'duo-btn-live text-white'
                       : 'duo-btn-locked text-muted';
 
                   const NodeIcon =
-                    node.status === 'completed'
+                    node.status === 'inactive'
+                      ? Lock
+                      : node.status === 'completed'
                       ? Check
                       : node.status === 'live'
                       ? Star
@@ -304,26 +342,6 @@ export default function Dashboard() {
                       onClick={(e) => e.stopPropagation()}
                       className={`relative flex flex-col items-center ${isOpen ? 'z-40' : 'z-10'}`}
                     >
-                      {node.levelNumber === 2 && (
-                        <div
-                          aria-hidden="true"
-                          className="hidden sm:flex flex-col items-center justify-center absolute -left-36 top-1/2 -translate-y-1/2 w-24 h-24 rounded-3xl bg-surface border border-border pointer-events-none"
-                        >
-                          <span className="text-3xl font-black text-primary">ƒ(x)</span>
-                          <span className="text-[10px] font-bold text-muted mt-0.5">Álgebra</span>
-                        </div>
-                      )}
-
-                      {node.levelNumber === 4 && (
-                        <div
-                          aria-hidden="true"
-                          className="hidden sm:flex flex-col items-center justify-center absolute -right-36 top-1/2 -translate-y-1/2 w-24 h-24 rounded-3xl bg-surface border border-border pointer-events-none"
-                        >
-                          <span className="text-3xl font-black text-emerald-500">ΔA</span>
-                          <span className="text-[10px] font-bold text-muted mt-0.5">Geometría</span>
-                        </div>
-                      )}
-
                       {isCurrent && !isOpen && (
                         <button
                           type="button"
@@ -378,7 +396,7 @@ export default function Dashboard() {
                       </div>
 
                       <span className="mt-2 text-[11px] font-extrabold text-muted">
-                        Nivel {node.levelNumber}
+                        Nivel {node.levelNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
                       </span>
 
                       {isOpen && (
@@ -418,13 +436,17 @@ export default function Dashboard() {
 
                             <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
                               <span>
-                                Sin repetición: {node.stats.firstCorrect}/{node.stats.firstTotal} ({node.firstAcc}%)
+                                Sin repetición: {node.firstAcc}% ({node.stats.correct}/{node.stats.total} aciertos)
                               </span>
                               <span>Meta: {passingThreshold}%</span>
                             </div>
 
                             <div className="mt-3">
-                              {node.status === 'locked' ? (
+                              {node.status === 'inactive' ? (
+                                <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                  Módulo inactivo · Cargando preguntas
+                                </div>
+                              ) : node.status === 'locked' ? (
                                 <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
                                   Alcanza {passingThreshold}% en el Nivel {node.levelNumber - 1}
                                 </div>
