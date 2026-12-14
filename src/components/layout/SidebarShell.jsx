@@ -33,10 +33,11 @@ export default function SidebarShell({ children }) {
     ...(isStaff ? [{ to: '/admin', label: 'Docente', Icon: LayoutGrid, color: 'text-emerald-500' }] : []),
   ];
 
+  // En vista móvil, el botón de la Ruta ("Aprender") va en el CENTRO
   const mobileMainItems = [
-    { to: '/', label: 'Aprender', Icon: Compass, color: 'text-primary' },
     { to: '/ligas', label: 'Ligas', Icon: Trophy, color: 'text-amber-500' },
     { to: '/desafios', label: 'Desafíos', Icon: Target, color: 'text-rose-500' },
+    { to: '/', label: 'Ruta', Icon: Compass, color: 'text-primary', isCenter: true },
     { to: '/perfil', label: 'Perfil', Icon: User, color: 'text-sky-500' },
   ];
 
@@ -111,7 +112,9 @@ export default function SidebarShell({ children }) {
         </div>
       </aside>
 
-      <div className="flex-1 min-w-0">{children}</div>
+      <div key={pathname} className="flex-1 min-w-0 sigma-view-enter">
+        {children}
+      </div>
 
       {/* Menú desplegable "Más (...)" en vista móvil */}
       {moreOpen && (
@@ -187,7 +190,7 @@ export default function SidebarShell({ children }) {
         </div>
       )}
 
-      {/* Barra inferior móvil: Aprender, Ligas, Desafíos, Perfil y Más (...) */}
+      {/* Barra inferior móvil: Ligas, Desafíos, Ruta (CENTRO), Perfil y Más (...) */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 h-[4.5rem] bg-surface border-t border-border px-2 flex items-center justify-around">
         {mobileMainItems.map(({ to, label, Icon, color }) => {
           const active = isActive(to);

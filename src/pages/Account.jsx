@@ -14,6 +14,8 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
+import { getCachedViewData, setCachedViewData } from '../lib/viewCache';
+import { getDataEpoch, subscribeAttemptFinished } from '../lib/attemptSync';
 
 export default function Account() {
   const { user, profile, refreshProfile, updatePassword, signOut } = useAuth();
@@ -31,7 +33,9 @@ export default function Account() {
   const [savingPwd, setSavingPwd] = useState(false);
   const [pwdMsg, setPwdMsg] = useState({ type: '', text: '' });
 
-  const [history, setHistory] = useState([]);
+  const cacheKey = user ? `sigma_account_history_${user.id}` : null;
+  const cachedHistory = cacheKey ? getCachedViewData(cacheKey) : null;
+  const [history, setHistory] = useState(cachedHistory?.history || []);
 
   useEffect(() => {
     if (profile) {
@@ -42,18 +46,31 @@ export default function Account() {
   }, [profile]);
 
   useEffect(() => {
-    const loadHistory = async () => {
+    const loadHistory = async (force = false) => {
       if (!supabase || !user) return;
+      const currentEpoch = `${getDataEpoch()}_${profile?.xp ?? 0}`;
+      const existing = cacheKey ? getCachedViewData(cacheKey) : null;
+      if (!force && existing && existing.epoch === currentEpoch) {
+        setHistory(existing.history || []);
+        return;
+      }
+
       const { data } = await supabase
         .from('student_progress')
         .select('id, module_id, selected_option, is_correct, answered_at')
         .eq('user_id', user.id)
         .order('answered_at', { ascending: false })
         .limit(15);
-      setHistory(data || []);
+      const nextHistory = data || [];
+      setHistory(nextHistory);
+      if (cacheKey) {
+        setCachedViewData(cacheKey, { epoch: currentEpoch, history: nextHistory });
+      }
     };
-    loadHistory();
-  }, [user]);
+    loadHistory(false);
+    const unsub = subscribeAttemptFinished(() => loadHistory(true));
+    return () => unsub();
+  }, [user, profile?.xp]);
 
   const handleSaveProfile = async (e) => {
     e.preventDefault();

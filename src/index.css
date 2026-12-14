@@ -210,3 +210,18 @@ body {
     transition: none !important;
   }
 }
+
+
+@keyframes sigmaViewEnter {
+  from { opacity: 0; transform: translate3d(0, 6px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+.sigma-view-enter {
+  animation: sigmaViewEnter 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  will-change: transform, opacity;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sigma-view-enter {
+    animation: none !important;
+  }
+}

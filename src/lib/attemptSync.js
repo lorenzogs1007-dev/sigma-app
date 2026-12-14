@@ -1,6 +1,14 @@
 const CHANNEL_NAME = 'sigma_attempt_sync';
 const STORAGE_KEY = 'sigma_last_attempt_ts';
 
+export function getDataEpoch() {
+  try {
+    return localStorage.getItem(STORAGE_KEY) || '0';
+  } catch (_) {
+    return '0';
+  }
+}
+
 export function notifyAttemptFinished(payload = {}) {
   const detail = { ts: Date.now(), ...payload };
   try {

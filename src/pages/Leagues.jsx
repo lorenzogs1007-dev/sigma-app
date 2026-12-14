@@ -3,33 +3,53 @@ import { Trophy, Medal } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
+import { getCachedViewData, setCachedViewData } from '../lib/viewCache';
+import { getDataEpoch, subscribeAttemptFinished } from '../lib/attemptSync';
 
 export default function Leagues() {
   const { user, profile } = useAuth();
-  const [topThree, setTopThree] = useState([]);
-  const [myRankRow, setMyRankRow] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const cacheKey = user ? `sigma_leagues_${user.id}` : null;
+  const cached = cacheKey ? getCachedViewData(cacheKey) : null;
+
+  const [topThree, setTopThree] = useState(cached?.topThree || []);
+  const [myRankRow, setMyRankRow] = useState(cached?.myRankRow || null);
+  const [loading, setLoading] = useState(!cached);
 
   useEffect(() => {
-    const loadRanking = async () => {
-      if (!supabase) {
+    const loadRanking = async (force = false) => {
+      if (!supabase || !user) {
         setLoading(false);
         return;
       }
 
-      // Intentar RPC segura que retorna el podio Top 3 + la posición real del estudiante actual
+      const currentEpoch = `${getDataEpoch()}_${profile?.xp ?? 0}`;
+      const existing = cacheKey ? getCachedViewData(cacheKey) : null;
+      if (!force && existing && existing.epoch === currentEpoch) {
+        setTopThree(existing.topThree || []);
+        setMyRankRow(existing.myRankRow || null);
+        setLoading(false);
+        return;
+      }
+
+      if (!existing) {
+        setLoading(true);
+      }
+
       const { data: rpcData, error: rpcError } = await supabase.rpc('get_leaderboard_summary');
 
       if (!rpcError && Array.isArray(rpcData) && rpcData.length > 0) {
         const sorted = [...rpcData].sort((a, b) => Number(a.rank_pos) - Number(b.rank_pos));
-        setTopThree(sorted.slice(0, 3));
-        const mine = sorted.find((r) => r.id === user?.id || r.is_me);
-        setMyRankRow(mine || null);
+        const nextTop = sorted.slice(0, 3);
+        const mine = sorted.find((r) => r.id === user?.id || r.is_me) || null;
+        setTopThree(nextTop);
+        setMyRankRow(mine);
         setLoading(false);
+        if (cacheKey) {
+          setCachedViewData(cacheKey, { epoch: currentEpoch, topThree: nextTop, myRankRow: mine });
+        }
         return;
       }
 
-      // Respaldo si aún no se ha creado la función RPC en Supabase
       const { data } = await supabase
         .from('profiles')
         .select('id, full_name, institution, grade, xp')
@@ -38,28 +58,35 @@ export default function Leagues() {
 
       const rows = data || [];
       const ranked = rows.map((r, idx) => ({ ...r, rank_pos: idx + 1 }));
-      setTopThree(ranked.slice(0, 3));
+      const nextTop = ranked.slice(0, 3);
+      setTopThree(nextTop);
 
-      if (user) {
-        const found = ranked.find((r) => r.id === user.id);
-        if (found) {
-          setMyRankRow(found);
-        } else {
-          setMyRankRow({
-            id: user.id,
-            full_name: profile?.full_name || 'Mi Cuenta',
-            institution: profile?.institution || '',
-            grade: profile?.grade || '11°',
-            xp: profile?.xp ?? 0,
-            rank_pos: ranked.length + 1,
-          });
-        }
+      let mine = null;
+      const found = ranked.find((r) => r.id === user.id);
+      if (found) {
+        mine = found;
+      } else {
+        mine = {
+          id: user.id,
+          full_name: profile?.full_name || 'Mi Cuenta',
+          institution: profile?.institution || '',
+          grade: profile?.grade || '11°',
+          xp: profile?.xp ?? 0,
+          rank_pos: ranked.length + 1,
+        };
       }
+      setMyRankRow(mine);
       setLoading(false);
+
+      if (cacheKey) {
+        setCachedViewData(cacheKey, { epoch: currentEpoch, topThree: nextTop, myRankRow: mine });
+      }
     };
 
-    loadRanking();
-  }, [user, profile]);
+    loadRanking(false);
+    const unsub = subscribeAttemptFinished(() => loadRanking(true));
+    return () => unsub();
+  }, [user, profile?.xp]);
 
   const displayedRows = [...topThree];
   if (myRankRow && !displayedRows.some((r) => r.id === myRankRow.id)) {
@@ -86,7 +113,11 @@ export default function Leagues() {
 
         <div className="bg-surface rounded-2xl overflow-hidden">
           {loading ? (
-            <div className="p-8 text-center text-xs text-muted">Cargando posiciones...</div>
+            <div className="p-4 space-y-3 animate-pulse">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="h-14 rounded-xl bg-bg" />
+              ))}
+            </div>
           ) : displayedRows.length === 0 ? (
             <div className="p-8 text-center text-xs text-muted">Aún no hay puntajes registrados.</div>
           ) : (
@@ -131,7 +162,6 @@ export default function Leagues() {
                 );
               })}
 
-              {/* Fila de la posición actual del estudiante si está fuera del Top 3 */}
               {myRankRow && !topThree.some((r) => r.id === myRankRow.id) && (
                 <>
                   <div className="px-4 py-1.5 bg-bg text-center text-[11px] font-bold text-muted">

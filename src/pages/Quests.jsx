@@ -3,26 +3,45 @@ import { Target, Zap, CheckCircle2, Flame } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
+import { getCachedViewData, setCachedViewData } from '../lib/viewCache';
+import { getDataEpoch, subscribeAttemptFinished } from '../lib/attemptSync';
 
 export default function Quests() {
   const { user, profile } = useAuth();
-  const [stats, setStats] = useState({ total: 0, correct: 0 });
+  const cacheKey = user ? `sigma_quests_${user.id}` : null;
+  const cached = cacheKey ? getCachedViewData(cacheKey) : null;
+
+  const [stats, setStats] = useState(cached?.stats || { total: 0, correct: 0 });
 
   useEffect(() => {
-    const loadStats = async () => {
+    const loadStats = async (force = false) => {
       if (!supabase || !user) return;
+      const currentEpoch = `${getDataEpoch()}_${profile?.xp ?? 0}`;
+      const existing = cacheKey ? getCachedViewData(cacheKey) : null;
+      if (!force && existing && existing.epoch === currentEpoch) {
+        setStats(existing.stats || { total: 0, correct: 0 });
+        return;
+      }
+
       const { data } = await supabase
         .from('student_progress')
         .select('is_correct')
         .eq('user_id', user.id);
       const rows = data || [];
-      setStats({
+      const nextStats = {
         total: rows.length,
         correct: rows.filter((r) => r.is_correct).length,
-      });
+      };
+      setStats(nextStats);
+      if (cacheKey) {
+        setCachedViewData(cacheKey, { epoch: currentEpoch, stats: nextStats });
+      }
     };
-    loadStats();
-  }, [user]);
+
+    loadStats(false);
+    const unsub = subscribeAttemptFinished(() => loadStats(true));
+    return () => unsub();
+  }, [user, profile?.xp]);
 
   const xp = profile?.xp ?? 0;
 
