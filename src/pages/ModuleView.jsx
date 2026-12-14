@@ -18,6 +18,7 @@ import {
   Moon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { notifyAttemptFinished } from '../lib/attemptSync';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { MODULE_GUIDES, pickRandomAutonomyQuestion } from '../data/autonomyTemplates';
@@ -161,12 +162,16 @@ export default function ModuleView() {
 
     attemptSavedRef.current = true;
     const firstDetails = details.filter((d) => !d.isRetry);
-    const totalCount = firstDetails.length > 0 ? firstDetails.length : details.length;
+    const answeredUniqueCount = firstDetails.length > 0 ? firstDetails.length : details.length;
+    const totalChallengeCount = questions.length > 0 ? questions.length : answeredUniqueCount;
     const correctCount =
       firstDetails.length > 0
         ? firstDetails.filter((d) => d.isCorrect).length
         : details.filter((d) => d.isCorrect).length;
-    const scorePct = totalCount > 0 ? Number(((correctCount / totalCount) * 100).toFixed(1)) : 0;
+    const scorePct =
+      totalChallengeCount > 0
+        ? Number(((correctCount / totalChallengeCount) * 100).toFixed(1))
+        : 0;
     const passed = scorePct >= passingThreshold;
 
     const { error } = await supabase.from('challenge_attempts').insert({
@@ -175,7 +180,7 @@ export default function ModuleView() {
       attempt_number: attemptNumberRef.current,
       status: statusLabel,
       correct_count: correctCount,
-      total_count: totalCount,
+      total_count: totalChallengeCount,
       score_pct: scorePct,
       passed,
       answers_detail: details,
@@ -184,6 +189,8 @@ export default function ModuleView() {
     if (error) {
       console.warn('No se pudo insertar en challenge_attempts:', error.message);
       attemptSavedRef.current = false;
+    } else {
+      notifyAttemptFinished({ moduleId, passed, scorePct, status: statusLabel });
     }
   };
 

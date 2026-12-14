@@ -23,9 +23,11 @@ import {
   Layers,
   History,
   Eye,
+  RefreshCw,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { subscribeAttemptFinished } from '../lib/attemptSync';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
 import { ExportarIcon, AnaliticaIcon, RetoIcon } from '../components/brand';
@@ -190,6 +192,23 @@ export default function AdminPanel() {
 
   useEffect(() => {
     loadAllAdminData();
+    if (!isStaff) return;
+
+    const unsubscribe = subscribeAttemptFinished(() => {
+      loadAllAdminData();
+    });
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        loadAllAdminData();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      unsubscribe();
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [isStaff, isAdmin]);
 
   if (!isStaff) {
@@ -732,6 +751,13 @@ export default function AdminPanel() {
   );
 
   const topShortcuts = [
+    {
+      id: 'refresh',
+      label: 'Actualizar datos del panel ahora',
+      Icon: RefreshCw,
+      style: 'bg-surface hover:bg-th-subtle border border-border text-text',
+      onClick: loadAllAdminData,
+    },
     {
       id: 'excel',
       label: 'Exportar resultados consolidados e intentos a Excel (.xlsx)',

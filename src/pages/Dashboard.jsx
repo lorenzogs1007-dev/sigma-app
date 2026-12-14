@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { subscribeAttemptFinished } from '../lib/attemptSync';
 import { useAuth } from '../context/AuthContext';
 import { STAGE_GENERAL_GUIDE } from '../data/autonomyTemplates';
 import SidebarShell from '../components/layout/SidebarShell';
@@ -127,18 +128,29 @@ export default function Dashboard() {
   const mobileRouteRef = useRef(null);
   const nodeRefs = useRef({});
 
-  const [modules, setModules] = useState(DEFAULT_MODULES);
-  const [questionCountsByMod, setQuestionCountsByMod] = useState({});
-  const [progressStats, setProgressStats] = useState({});
-  const [passedFromAttempts, setPassedFromAttempts] = useState({});
-  const [passingThreshold, setPassingThreshold] = useState(80);
+  const cacheKey = user ? `sigma_dashboard_cache_${user.id}` : null;
+  const initialCache = (() => {
+    if (!cacheKey) return null;
+    try {
+      const raw = sessionStorage.getItem(cacheKey);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  })();
+
+  const [modules, setModules] = useState(initialCache?.modules || DEFAULT_MODULES);
+  const [questionCountsByMod, setQuestionCountsByMod] = useState(initialCache?.qCounts || {});
+  const [progressStats, setProgressStats] = useState(initialCache?.stats || {});
+  const [passedFromAttempts, setPassedFromAttempts] = useState(initialCache?.passedMap || {});
+  const [passingThreshold, setPassingThreshold] = useState(initialCache?.passingThreshold || 80);
   const [selectedRouteId, setSelectedRouteId] = useState('saber11');
   const [routePopoverOpen, setRoutePopoverOpen] = useState(false);
   const [routeToast, setRouteToast] = useState('');
   const [openBubbleId, setOpenBubbleId] = useState(null);
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
   const [isGeneralGuideOpen, setIsGeneralGuideOpen] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initialCache);
 
   const [activeHeaderModule, setActiveHeaderModule] = useState({
     name: 'Módulo 1 · Fundamentos Saber 11°',
@@ -240,9 +252,30 @@ export default function Dashboard() {
       });
       setProgressStats(stats);
       setLoading(false);
+
+      if (cacheKey) {
+        try {
+          sessionStorage.setItem(
+            cacheKey,
+            JSON.stringify({
+              modules: finalMods,
+              qCounts,
+              stats,
+              passedMap,
+              passingThreshold: thresholdSetting?.value?.percent
+                ? Number(thresholdSetting.value.percent)
+                : 80,
+            })
+          );
+        } catch (_) {}
+      }
     };
 
     loadData();
+    const unsubscribe = subscribeAttemptFinished(() => {
+      loadData();
+    });
+    return () => unsubscribe();
   }, [user, isStaff]);
 
   const totalAnswered = Object.values(progressStats).reduce((acc, s) => acc + s.total, 0);
@@ -416,43 +449,47 @@ export default function Dashboard() {
           <section className="lg:col-span-7 space-y-3">
             {/* BLOQUE SUPERIOR FIJO CON FONDO SÓLIDO DEL MISMO TONO DE LA RUTA */}
             <div className="sticky top-0 md:top-2 z-30 bg-bg pt-2 pb-2.5 space-y-2.5">
-              {/* Fila superior en móvil y tableta: logo de ruta + número de reto actual (ej. SVG 3) y métricas */}
+              {/* Fila superior en móvil y tableta: botón de ruta en el CENTRO con el reto actual + métricas a la derecha */}
               <div
-                className="relative lg:hidden flex items-center justify-between px-2.5 h-[58px] tabular-nums"
+                className="relative lg:hidden grid grid-cols-[1fr_auto_1fr] items-center px-2 h-[58px] tabular-nums"
                 onClick={(e) => e.stopPropagation()}
               >
-                <button
-                  type="button"
-                  onClick={() => setRoutePopoverOpen((o) => !o)}
-                  title={`${currentRoute.shortName} · Reto ${currentRetoNum}`}
-                  aria-label={`Ruta actual: ${currentRoute.shortName}, Reto ${currentRetoNum}`}
-                  className="inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
-                >
-                  <CurrentRouteLogo size={36} />
-                  <span className="text-[16px] font-bold leading-6 text-text">
-                    {currentRetoNum}
-                  </span>
-                </button>
+                <div aria-hidden="true" />
 
-                <div className="flex items-center gap-4 text-[16px] font-bold leading-6">
-                  <span className="inline-flex items-center gap-1.5 text-amber-500">
-                    <Zap className="w-[26px] h-[26px]" />
+                <div className="flex items-center justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setRoutePopoverOpen((o) => !o)}
+                    title={`${currentRoute.shortName} · Reto ${currentRetoNum}`}
+                    aria-label={`Ruta actual: ${currentRoute.shortName}, Reto ${currentRetoNum}`}
+                    className="inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
+                  >
+                    <CurrentRouteLogo size={36} />
+                    <span className="text-[16px] font-bold leading-6 text-text">
+                      {currentRetoNum}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-end gap-3 text-[15px] font-bold leading-6">
+                  <span className="inline-flex items-center gap-1 text-amber-500">
+                    <Zap className="w-[23px] h-[23px]" />
                     <span>{profile?.xp ?? 0}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-emerald-500">
-                    <MetaIcon size={26} />
+                  <span className="inline-flex items-center gap-1 text-emerald-500">
+                    <MetaIcon size={23} />
                     <span>{accuracy}%</span>
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-sky-400">
-                    <RetoIcon size={26} />
+                  <span className="inline-flex items-center gap-1 text-sky-400">
+                    <RetoIcon size={23} />
                     <span>{completedCount}/{activeNodes.length}</span>
                   </span>
                 </div>
 
-                {/* Bocadillo flotante de rutas sobre la vista sin desplazar hacia abajo */}
+                {/* Bocadillo flotante de rutas centrado bajo el icono de ruta */}
                 {routePopoverOpen && (
-                  <div className="sigma-pop-in absolute left-2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
-                    <span className="absolute -top-1.5 left-4 w-3.5 h-3.5 bg-surface rotate-45" />
+                  <div className="sigma-pop-in absolute left-1/2 -translate-x-1/2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
+                    <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-surface rotate-45" />
                     {ROUTES_LIST.map((rt) => {
                       const isSel = rt.id === selectedRouteId;
                       const RtLogo = rt.Logo;
@@ -528,8 +565,18 @@ export default function Dashboard() {
             </div>
 
             {loading ? (
-              <div className="py-24 text-center text-sm font-semibold text-muted">
-                Cargando ruta de retos...
+              <div className="flex flex-col items-center py-8 space-y-10 animate-pulse select-none" aria-busy="true">
+                <div className="w-44 h-3 rounded-full bg-surface" />
+                {[0, 45, 70, 45, 0].map((offset, i) => (
+                  <div
+                    key={i}
+                    style={{ transform: `translateX(${offset}px)` }}
+                    className="flex flex-col items-center gap-2"
+                  >
+                    <div className="w-[4.4rem] h-[4.4rem] rounded-full bg-surface" />
+                    <div className="w-12 h-2.5 rounded-full bg-surface" />
+                  </div>
+                ))}
               </div>
             ) : (
               <div className="relative flex flex-col items-center py-6 space-y-11 select-none">
