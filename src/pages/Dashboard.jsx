@@ -158,8 +158,6 @@ export default function Dashboard() {
   });
 
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
-  const selectedBubbleNode = logicalNodes.find((n) => n.id === openBubbleId) || null;
-
 
   const triggerRouteNotice = (msg) => {
     setRouteToast(msg);
@@ -433,7 +431,8 @@ export default function Dashboard() {
     <SidebarShell>
       <div
         ref={mobileRouteRef}
-        className="min-h-[calc(100dvh-4.5rem)] md:min-h-screen w-full overflow-x-clip max-w-5xl mx-auto px-3 sm:px-6 pt-0 pb-24 md:pb-16"
+        onScroll={updateVisibleModuleOnScroll}
+        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-0 pb-10 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
@@ -563,15 +562,15 @@ export default function Dashboard() {
 
             {loading ? (
               <div className="flex flex-col items-center py-8 space-y-10 animate-pulse select-none" aria-busy="true">
-                <div className="w-44 h-3 rounded-full bg-surface" />
+                <div className="w-48 h-3.5 rounded-full bg-primary/20 border border-primary/25" />
                 {[0, 45, 70, 45, 0].map((offset, i) => (
                   <div
                     key={i}
                     style={{ transform: `translateX(${offset}px)` }}
-                    className="flex flex-col items-center gap-2"
+                    className="flex flex-col items-center gap-2.5"
                   >
-                    <div className="w-[4.85rem] h-[4.85rem] rounded-full bg-surface" />
-                    <div className="w-12 h-2.5 rounded-full bg-surface" />
+                    <div className="w-[4.85rem] h-[4.85rem] rounded-full bg-primary/25 border-2 border-primary/35" />
+                    <div className="w-14 h-3 rounded-full bg-primary/20" />
                   </div>
                 ))}
               </div>
@@ -619,7 +618,7 @@ export default function Dashboard() {
                           <div className="h-px flex-1 bg-border" />
                           <span
                             style={{ color: node.themeColor }}
-                            className="text-[13px] font-black uppercase tracking-wider text-center"
+                            className="text-xs font-black uppercase tracking-wider text-center"
                           >
                             {node.moduleGroup}
                           </span>
@@ -666,7 +665,7 @@ export default function Dashboard() {
 
                         <div className="relative flex items-center justify-center">
                           {isCurrent && (
-                            <svg className="w-[6.3rem] h-[6.3rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
+                            <svg className="w-[5.8rem] h-[5.8rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
                               <circle
                                 cx="50"
                                 cy="50"
@@ -715,11 +714,77 @@ export default function Dashboard() {
                           </button>
                         </div>
 
-                        <span className="mt-2 text-[13px] font-extrabold text-muted">
+                        <span className="mt-2 text-xs font-extrabold text-muted">
                           Reto {node.retoNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
                         </span>
 
+                        {/* Bocadillo centrado y ajustado al ancho de la pantalla en móviles */}
+                        {isOpen && (
+                          <div
+                            style={{
+                              backgroundColor: node.themeColor,
+                            }}
+                            className={`sigma-pop-in fixed left-1/2 -translate-x-1/2 ${
+                              openDownward ? 'top-44' : 'bottom-24'
+                            } md:absolute md:left-1/2 md:-translate-x-1/2 ${
+                              openDownward ? 'md:top-[calc(100%+12px)]' : 'md:bottom-[calc(100%+14px)]'
+                            } z-50 w-[calc(100vw-2rem)] max-w-[330px] sm:max-w-[360px] text-white rounded-2xl p-4 shadow-2xl text-left`}
+                          >
+                            <div className="relative z-10">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
+                                  Reto {node.retoNumber} · {node.totalInChallenge} preguntas
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenBubbleId(null)}
+                                  className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
 
+                              <h3 className="font-black text-base mt-1.5 leading-snug">
+                                {node.title}
+                              </h3>
+                              <p className="text-[13px] text-white/90 mt-1 leading-relaxed">
+                                {node.description}
+                              </p>
+
+                              <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
+                                <span>
+                                  Avance: {node.numer}/{node.totalInChallenge || 12} ({node.challengePct}%)
+                                </span>
+                                <span>Meta: {node.reqPct}%</span>
+                              </div>
+
+                              <div className="mt-3">
+                                {node.status === 'inactive' ? (
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                    Reto inactivo · Cargando preguntas
+                                  </div>
+                                ) : node.status === 'locked' ? (
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                    Alcanza {node.reqPct}% del reto en el Reto {node.retoNumber - 1}
+                                  </div>
+                                ) : (
+                                  <Link
+                                    to={`/modulo/${node.id}`}
+                                    style={{ color: node.themeColor }}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-current" />
+                                    <span>
+                                      {node.status === 'completed'
+                                        ? 'Repasar (+15 XP)'
+                                        : 'Empezar (+15 XP)'}
+                                    </span>
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   );
@@ -920,75 +985,6 @@ export default function Dashboard() {
           ))}
         </div>
       </ModalPortal>
-      {/* Tarjeta informativa del reto centrada en pantalla sin generar scroll horizontal */}
-      {selectedBubbleNode && (
-        <div
-          className="fixed inset-0 z-50 bg-black/45 px-4 flex items-center justify-center"
-          onClick={() => setOpenBubbleId(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{ backgroundColor: selectedBubbleNode.themeColor }}
-            className="sigma-pop-in w-full max-w-sm text-white rounded-3xl p-5 shadow-2xl text-left space-y-3"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-lg bg-white/15">
-                Reto {selectedBubbleNode.retoNumber} · {selectedBubbleNode.totalInChallenge} preguntas
-              </span>
-              <button
-                type="button"
-                onClick={() => setOpenBubbleId(null)}
-                aria-label="Cerrar tarjeta del reto"
-                className="p-1.5 rounded-xl hover:bg-white/15 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div>
-              <h3 className="font-black text-lg sm:text-xl leading-snug">
-                {selectedBubbleNode.title}
-              </h3>
-              <p className="text-sm text-white/90 mt-1.5 leading-relaxed">
-                {selectedBubbleNode.description}
-              </p>
-            </div>
-
-            <div className="pt-2.5 border-t border-white/20 flex items-center justify-between text-xs sm:text-sm font-bold tabular-nums">
-              <span>
-                Avance: {selectedBubbleNode.numer}/{selectedBubbleNode.totalInChallenge || 12} ({selectedBubbleNode.challengePct}%)
-              </span>
-              <span>Meta: {selectedBubbleNode.reqPct}%</span>
-            </div>
-
-            <div className="pt-1">
-              {selectedBubbleNode.status === 'inactive' ? (
-                <div className="w-full py-3 px-4 rounded-2xl bg-black/25 text-white text-sm font-bold text-center">
-                  Reto inactivo · Cargando preguntas
-                </div>
-              ) : selectedBubbleNode.status === 'locked' ? (
-                <div className="w-full py-3 px-4 rounded-2xl bg-black/25 text-white text-sm font-bold text-center">
-                  Alcanza {selectedBubbleNode.reqPct}% del reto en el Reto {selectedBubbleNode.retoNumber - 1}
-                </div>
-              ) : (
-                <Link
-                  to={`/modulo/${selectedBubbleNode.id}`}
-                  style={{ color: selectedBubbleNode.themeColor }}
-                  className="w-full py-3.5 px-4 rounded-2xl bg-white hover:bg-white/95 font-black text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-md"
-                >
-                  <Play className="w-4 h-4 fill-current" />
-                  <span>
-                    {selectedBubbleNode.status === 'completed'
-                      ? 'Repasar (+15 XP)'
-                      : 'Empezar (+15 XP)'}
-                  </span>
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
     </SidebarShell>
   );
 }
