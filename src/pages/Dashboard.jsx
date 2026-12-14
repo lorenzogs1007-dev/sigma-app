@@ -286,12 +286,7 @@ export default function Dashboard() {
       const finalMods = visibleMods.length > 0 ? visibleMods : DEFAULT_MODULES;
       setModules(finalMods);
 
-      if (finalMods[0]) {
-        setActiveHeaderModule({
-          name: finalMods[0].module_group || 'Módulo 1 · Fundamentos Saber 11°',
-          color: finalMods[0].theme_color || '#7544df',
-        });
-      }
+      // No sobreescribir activeHeaderModule aquí para respetar la ruta y el módulo visible
 
       const passedMap = {};
       (attempts || []).forEach((att) => {
@@ -422,14 +417,21 @@ export default function Dashboard() {
 
   const currentRoute = ROUTES_LIST.find((r) => r.id === selectedRouteId) || ROUTES_LIST[0];
   useEffect(() => {
-    const firstMod = baseRouteModules[0];
-    if (firstMod) {
-      setActiveHeaderModule({
-        name: firstMod.module_group || (selectedRouteId === 'lectura' ? 'Módulo 1 · Lectura Crítica Saber 11°' : 'Módulo 1 · Fundamentos Saber 11°'),
-        color: firstMod.theme_color || currentRoute.color,
-      });
+    const refNode = currentLiveNode || baseRouteModules[0];
+    if (refNode) {
+      const groupName =
+        refNode.module_group ||
+        (selectedRouteId === 'lectura'
+          ? 'Módulo 1 · Lectura Crítica Saber 11°'
+          : `Módulo ${Math.floor(((refNode.retoNumber || 1) - 1) / 5) + 1} · Fundamentos Saber 11°`);
+      const groupColor =
+        refNode.theme_color ||
+        (selectedRouteId === 'lectura'
+          ? '#2563eb'
+          : ((refNode.retoNumber || 1) > 5 ? '#0d9488' : '#7544df'));
+      setActiveHeaderModule({ name: groupName, color: groupColor });
     }
-  }, [selectedRouteId]);
+  }, [selectedRouteId, currentLiveNode?.id, currentLiveNode?.module_group, currentLiveNode?.theme_color]);
   const CurrentRouteLogo = currentRoute.Logo;
   const currentRetoNum = currentLiveNode?.retoNumber || 1;
 
@@ -449,11 +451,21 @@ export default function Dashboard() {
       }
     });
 
-    if (bestNode) {
+    const targetNode = bestNode || currentLiveNode || logicalNodes[0];
+    if (targetNode) {
+      const expectedGroup =
+        selectedRouteId === 'lectura'
+          ? (targetNode.module_group || 'Módulo 1 · Lectura Crítica Saber 11°')
+          : (targetNode.module_group || `Módulo ${Math.floor((targetNode.retoNumber - 1) / 5) + 1} · Fundamentos Saber 11°`);
+      const expectedColor =
+        selectedRouteId === 'lectura'
+          ? (targetNode.theme_color || '#2563eb')
+          : (targetNode.theme_color || (targetNode.retoNumber > 5 ? '#0d9488' : '#7544df'));
+
       setActiveHeaderModule((prev) =>
-        prev.name === bestNode.moduleGroup && prev.color === bestNode.themeColor
+        prev.name === expectedGroup && prev.color === expectedColor
           ? prev
-          : { name: bestNode.moduleGroup, color: bestNode.themeColor }
+          : { name: expectedGroup, color: expectedColor }
       );
     }
   };
