@@ -97,6 +97,69 @@ const DEFAULT_MODULES = [
   },
 ];
 
+const LECTURA_MODULES = [
+  {
+    id: 101,
+    code: 'LEC-01',
+    title: 'Idea principal y propósito',
+    competency: 'Lectura Crítica · Nivel Literal',
+    description: 'Identifica el tema central, la tesis y la intención del autor en textos continuos.',
+    route_name: 'Lectura',
+    module_group: 'Módulo 1 · Lectura Crítica Saber 11°',
+    theme_color: '#2563eb',
+    passing_threshold: 80,
+    is_active: true,
+  },
+  {
+    id: 102,
+    code: 'LEC-02',
+    title: 'Inferencia y relaciones implícitas',
+    competency: 'Lectura Crítica · Nivel Inferencial',
+    description: 'Deduce información no explícita, causas y consecuencias a partir de pistas textuales.',
+    route_name: 'Lectura',
+    module_group: 'Módulo 1 · Lectura Crítica Saber 11°',
+    theme_color: '#2563eb',
+    passing_threshold: 80,
+    is_active: true,
+  },
+  {
+    id: 103,
+    code: 'LEC-03',
+    title: 'Vocabulario y conectores en contexto',
+    competency: 'Lectura Crítica · Cohesión Textual',
+    description: 'Determina el sentido de términos y marcadores discursivos según el contexto.',
+    route_name: 'Lectura',
+    module_group: 'Módulo 1 · Lectura Crítica Saber 11°',
+    theme_color: '#2563eb',
+    passing_threshold: 80,
+    is_active: true,
+  },
+  {
+    id: 104,
+    code: 'LEC-04',
+    title: 'Argumentos y contraargumentos',
+    competency: 'Lectura Crítica · Nivel Crítico',
+    description: 'Evalúa premisas, evidencias, supuestos y postura crítica frente a un planteamiento.',
+    route_name: 'Lectura',
+    module_group: 'Módulo 1 · Lectura Crítica Saber 11°',
+    theme_color: '#2563eb',
+    passing_threshold: 80,
+    is_active: true,
+  },
+  {
+    id: 105,
+    code: 'LEC-05',
+    title: 'Textos discontinuos y multiformato',
+    competency: 'Lectura Crítica · Síntesis Intertextual',
+    description: 'Integra información de infografías, tablas, caricaturas y contrasta dos textos.',
+    route_name: 'Lectura',
+    module_group: 'Módulo 1 · Lectura Crítica Saber 11°',
+    theme_color: '#2563eb',
+    passing_threshold: 80,
+    is_active: true,
+  },
+];
+
 const ROUTES_LIST = [
   {
     id: 'saber11',
@@ -109,7 +172,7 @@ const ROUTES_LIST = [
     id: 'lectura',
     shortName: 'Lectura',
     color: '#2563eb',
-    available: false,
+    available: true,
     Logo: RouteLecturaLogo,
   },
   {
@@ -144,7 +207,13 @@ export default function Dashboard() {
   const [progressStats, setProgressStats] = useState(initialCache?.stats || {});
   const [passedFromAttempts, setPassedFromAttempts] = useState(initialCache?.passedMap || {});
   const [passingThreshold, setPassingThreshold] = useState(initialCache?.passingThreshold || 80);
-  const [selectedRouteId, setSelectedRouteId] = useState('saber11');
+  const [selectedRouteId, setSelectedRouteId] = useState(() => {
+    try {
+      return sessionStorage.getItem('sigma_selected_route') || 'saber11';
+    } catch (_) {
+      return 'saber11';
+    }
+  });
   const [routePopoverOpen, setRoutePopoverOpen] = useState(false);
   const [routeToast, setRouteToast] = useState('');
   const [openBubbleId, setOpenBubbleId] = useState(null);
@@ -169,7 +238,11 @@ export default function Dashboard() {
   const handleSelectRoute = (rt) => {
     if (rt.available) {
       setSelectedRouteId(rt.id);
+      try {
+        sessionStorage.setItem('sigma_selected_route', rt.id);
+      } catch (_) {}
       setRoutePopoverOpen(false);
+      setOpenBubbleId(null);
       triggerRouteNotice(`Ruta ${rt.shortName} activa`);
     } else {
       setRoutePopoverOpen(false);
@@ -293,7 +366,19 @@ export default function Dashboard() {
     return pctOverTotalChallenge >= reqPct;
   };
 
-  const logicalNodes = modules.map((mod, idx) => {
+  const routeModules =
+    selectedRouteId === 'lectura'
+      ? (() => {
+          const dbLectura = modules.filter(
+            (m) => (m.route_name || '').toLowerCase() === 'lectura' || Number(m.id) >= 101
+          );
+          return dbLectura.length > 0 ? dbLectura : LECTURA_MODULES;
+        })()
+      : modules.filter((m) => (m.route_name || 'Saber 11').toLowerCase() !== 'lectura');
+
+  const baseRouteModules = routeModules.length > 0 ? routeModules : DEFAULT_MODULES;
+
+  const logicalNodes = baseRouteModules.map((mod, idx) => {
     const isInactive = mod.is_active === false;
     const reqPct = Number(mod.passing_threshold) || passingThreshold;
     const totalInChallenge = questionCountsByMod[mod.id] || 0;
@@ -336,6 +421,15 @@ export default function Dashboard() {
     logicalNodes[0];
 
   const currentRoute = ROUTES_LIST.find((r) => r.id === selectedRouteId) || ROUTES_LIST[0];
+  useEffect(() => {
+    const firstMod = baseRouteModules[0];
+    if (firstMod) {
+      setActiveHeaderModule({
+        name: firstMod.module_group || (selectedRouteId === 'lectura' ? 'Módulo 1 · Lectura Crítica Saber 11°' : 'Módulo 1 · Fundamentos Saber 11°'),
+        color: firstMod.theme_color || currentRoute.color,
+      });
+    }
+  }, [selectedRouteId]);
   const CurrentRouteLogo = currentRoute.Logo;
   const currentRetoNum = currentLiveNode?.retoNumber || 1;
 
@@ -370,24 +464,35 @@ export default function Dashboard() {
   });
 
   const scrollToBottomStart = () => {
-    if (window.innerWidth < 768 && mobileRouteRef.current) {
-      mobileRouteRef.current.scrollTop = mobileRouteRef.current.scrollHeight;
+    focusCurrentChallenge(true);
+  };
+
+  const focusCurrentChallenge = (smooth = false) => {
+    const targetId = currentLiveNode?.id;
+    const el = targetId ? nodeRefs.current[targetId] : null;
+    if (el) {
+      el.scrollIntoView({
+        behavior: smooth ? 'smooth' : 'auto',
+        block: 'center',
+        inline: 'nearest',
+      });
     } else {
-      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
+      window.scrollTo({
+        top: document.documentElement.scrollHeight,
+        behavior: smooth ? 'smooth' : 'auto',
+      });
     }
-    setTimeout(updateVisibleModuleOnScroll, 350);
+    setTimeout(updateVisibleModuleOnScroll, smooth ? 350 : 120);
   };
 
   useEffect(() => {
     if (!loading) {
-      if (window.innerWidth < 768 && mobileRouteRef.current) {
-        mobileRouteRef.current.scrollTop = mobileRouteRef.current.scrollHeight;
-      } else {
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
-      }
-      setTimeout(updateVisibleModuleOnScroll, 200);
+      const timer = setTimeout(() => {
+        focusCurrentChallenge(false);
+      }, 60);
+      return () => clearTimeout(timer);
     }
-  }, [loading]);
+  }, [loading, currentLiveNode?.id, selectedRouteId]);
 
   const activeNodes = logicalNodes.filter((n) => n.status !== 'inactive');
   const completedCount = activeNodes.filter((n) => n.status === 'completed').length;
@@ -780,7 +885,7 @@ export default function Dashboard() {
                                   </div>
                                 ) : (
                                   <Link
-                                    to={`/modulo/${node.id}`}
+                                    to={`/modulo/${node.id}`} state={{ routeId: selectedRouteId, moduleInfo: node }}
                                     style={{ color: node.themeColor }}
                                     className="w-full py-3 px-4 rounded-xl bg-white hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
                                   >
