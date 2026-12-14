@@ -106,6 +106,7 @@ export default function SidebarShell({ children }) {
               key={to}
               to={to}
               aria-label={label}
+              onClick={(e) => e.stopPropagation()}
               className={`p-3 rounded-2xl transition-colors ${
                 active ? 'bg-primary text-white shadow-md' : 'text-muted hover:text-text'
               }`}
