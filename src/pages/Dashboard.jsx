@@ -431,8 +431,7 @@ export default function Dashboard() {
     <SidebarShell>
       <div
         ref={mobileRouteRef}
-        onScroll={updateVisibleModuleOnScroll}
-        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-0 pb-10 md:pb-16"
+        className="min-h-[calc(100dvh-4.5rem)] md:min-h-screen w-full overflow-x-clip max-w-5xl mx-auto px-3 sm:px-6 pt-0 pb-24 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
@@ -665,7 +664,7 @@ export default function Dashboard() {
 
                         <div className="relative flex items-center justify-center">
                           {isCurrent && (
-                            <svg className="w-[5.8rem] h-[5.8rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
+                            <svg className="w-[6.2rem] h-[6.2rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
                               <circle
                                 cx="50"
                                 cy="50"
@@ -701,7 +700,7 @@ export default function Dashboard() {
                                   }
                                 : undefined
                             }
-                            className={`${isCurrent ? 'absolute' : ''} w-[4.4rem] h-[4.4rem] rounded-full flex items-center justify-center transition-transform cursor-pointer ${btnStyle} ${
+                            className={`${isCurrent ? 'absolute' : ''} w-[4.75rem] h-[4.75rem] rounded-full flex items-center justify-center transition-transform cursor-pointer ${btnStyle} ${
                               isOpen ? 'scale-105' : 'hover:scale-105'
                             }`}
                           >
@@ -714,22 +713,33 @@ export default function Dashboard() {
                           </button>
                         </div>
 
-                        <span className="mt-2 text-xs font-extrabold text-muted">
+                        <span className="mt-2 text-[13px] font-extrabold text-muted">
                           Reto {node.retoNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
                         </span>
 
-                        {/* Bocadillo centrado y ajustado al ancho de la pantalla en móviles */}
+                        {/* Bocadillo de 295px centrado en el eje de la ruta con triángulo apuntando directo al botón del reto */}
                         {isOpen && (
                           <div
                             style={{
+                              left: '50%',
+                              transform: `translateX(calc(-50% - ${node.offsetX}px))`,
                               backgroundColor: node.themeColor,
                             }}
-                            className={`sigma-pop-in fixed left-1/2 -translate-x-1/2 ${
-                              openDownward ? 'top-44' : 'bottom-24'
-                            } md:absolute md:left-1/2 md:-translate-x-1/2 ${
-                              openDownward ? 'md:top-[calc(100%+12px)]' : 'md:bottom-[calc(100%+14px)]'
-                            } z-50 w-[calc(100vw-2rem)] max-w-[330px] sm:max-w-[360px] text-white rounded-2xl p-4 shadow-2xl text-left`}
+                            className={`absolute ${
+                              openDownward ? 'top-[calc(100%+14px)]' : 'bottom-[calc(100%+16px)]'
+                            } z-50 w-[295px] max-w-[calc(100vw-2rem)] text-white rounded-2xl p-4 shadow-2xl text-left transition-opacity duration-150`}
                           >
+                            {/* Puntero triangular que señala el centro exacto del botón */}
+                            <span
+                              style={{
+                                left: `calc(50% + ${node.offsetX}px)`,
+                                backgroundColor: node.themeColor,
+                              }}
+                              className={`absolute ${
+                                openDownward ? '-top-2' : '-bottom-2'
+                              } -translate-x-1/2 w-4 h-4 rotate-45 pointer-events-none`}
+                            />
+
                             <div className="relative z-10">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
@@ -738,7 +748,8 @@ export default function Dashboard() {
                                 <button
                                   type="button"
                                   onClick={() => setOpenBubbleId(null)}
-                                  className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
+                                  aria-label="Cerrar detalle"
+                                  className="p-1 rounded-lg hover:bg-white/15 cursor-pointer"
                                 >
                                   <X className="w-4 h-4" />
                                 </button>
@@ -747,11 +758,11 @@ export default function Dashboard() {
                               <h3 className="font-black text-base mt-1.5 leading-snug">
                                 {node.title}
                               </h3>
-                              <p className="text-[13px] text-white/90 mt-1 leading-relaxed">
+                              <p className="text-xs text-white/90 mt-1 leading-relaxed">
                                 {node.description}
                               </p>
 
-                              <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
+                              <div className="mt-3 pt-2.5 border-t border-white/20 flex items-center justify-between text-xs font-bold tabular-nums">
                                 <span>
                                   Avance: {node.numer}/{node.totalInChallenge || 12} ({node.challengePct}%)
                                 </span>
@@ -760,18 +771,18 @@ export default function Dashboard() {
 
                               <div className="mt-3">
                                 {node.status === 'inactive' ? (
-                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/95 text-xs font-bold text-center">
                                     Reto inactivo · Cargando preguntas
                                   </div>
                                 ) : node.status === 'locked' ? (
-                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
-                                    Alcanza {node.reqPct}% del reto en el Reto {node.retoNumber - 1}
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/95 text-xs font-bold text-center">
+                                    Alcanza {node.reqPct}% en el Reto {node.retoNumber - 1}
                                   </div>
                                 ) : (
                                   <Link
                                     to={`/modulo/${node.id}`}
                                     style={{ color: node.themeColor }}
-                                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
+                                    className="w-full py-3 px-4 rounded-xl bg-white hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
                                   >
                                     <Play className="w-3.5 h-3.5 fill-current" />
                                     <span>
