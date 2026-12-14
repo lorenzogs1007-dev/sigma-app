@@ -18,7 +18,6 @@ import {
   Moon,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { notifyAttemptFinished } from '../lib/attemptSync';
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { MODULE_GUIDES, pickRandomAutonomyQuestion } from '../data/autonomyTemplates';
@@ -162,16 +161,12 @@ export default function ModuleView() {
 
     attemptSavedRef.current = true;
     const firstDetails = details.filter((d) => !d.isRetry);
-    const answeredUniqueCount = firstDetails.length > 0 ? firstDetails.length : details.length;
-    const totalChallengeCount = questions.length > 0 ? questions.length : answeredUniqueCount;
+    const totalCount = firstDetails.length > 0 ? firstDetails.length : details.length;
     const correctCount =
       firstDetails.length > 0
         ? firstDetails.filter((d) => d.isCorrect).length
         : details.filter((d) => d.isCorrect).length;
-    const scorePct =
-      totalChallengeCount > 0
-        ? Number(((correctCount / totalChallengeCount) * 100).toFixed(1))
-        : 0;
+    const scorePct = totalCount > 0 ? Number(((correctCount / totalCount) * 100).toFixed(1)) : 0;
     const passed = scorePct >= passingThreshold;
 
     const { error } = await supabase.from('challenge_attempts').insert({
@@ -180,7 +175,7 @@ export default function ModuleView() {
       attempt_number: attemptNumberRef.current,
       status: statusLabel,
       correct_count: correctCount,
-      total_count: totalChallengeCount,
+      total_count: totalCount,
       score_pct: scorePct,
       passed,
       answers_detail: details,
@@ -189,8 +184,6 @@ export default function ModuleView() {
     if (error) {
       console.warn('No se pudo insertar en challenge_attempts:', error.message);
       attemptSavedRef.current = false;
-    } else {
-      notifyAttemptFinished({ moduleId, passed, scorePct, status: statusLabel });
     }
   };
 
@@ -369,7 +362,7 @@ export default function ModuleView() {
   const passedRequirement = achievedPct >= passingThreshold;
 
   return (
-    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-bg text-text flex flex-col justify-between pb-28">
+    <div className="min-h-[100dvh] w-full overflow-x-clip bg-bg text-text flex flex-col justify-between pb-32">
       <main
         className={`${
           showGuide ? 'max-w-6xl' : 'max-w-3xl'
@@ -382,12 +375,12 @@ export default function ModuleView() {
             onClick={handleExitToRoute}
             aria-label="Salir a la ruta"
             title="Guardar avance y volver a la ruta"
-            className="p-2 rounded-xl text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer shrink-0"
+            className="p-2.5 rounded-xl text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X w-6 h-6 />
           </button>
 
-          <div className="flex-1 h-3.5 bg-surface rounded-full overflow-hidden p-0.5">
+          <div className="flex-1 h-4 bg-surface rounded-full overflow-hidden p-0.5">
             <div
               className="h-full bg-primary rounded-full transition-all duration-300"
               style={{ width: `${levelCompleted ? 100 : progressPct}%` }}
@@ -420,7 +413,7 @@ export default function ModuleView() {
 
           <span
             title="Tiempo en este reto"
-            className="text-xs font-extrabold px-2.5 py-1.5 rounded-xl bg-surface text-muted flex items-center gap-1 tabular-nums shrink-0"
+            className="text-[13px] sm:text-sm font-extrabold px-3 py-2 rounded-xl bg-surface text-muted flex items-center gap-1.5 tabular-nums shrink-0"
           >
             <Clock className="w-3.5 h-3.5 text-primary" />
             {formatTimer(elapsedSec)}
@@ -452,11 +445,11 @@ export default function ModuleView() {
           <div className={`${showGuide ? 'md:col-span-7' : ''} flex-1 flex flex-col min-w-0`}>
             {moduleInfo && !levelCompleted && (
               <div className="flex items-center justify-between gap-2 px-1 pb-2 shrink-0">
-                <h1 className="text-xs font-black text-muted uppercase tracking-wider truncate">
+                <h1 className="text-[13px] sm:text-sm font-black text-muted uppercase tracking-wider truncate">
                   {moduleInfo.title}
                 </h1>
                 {currentQuestion && (
-                  <span className="text-[11px] font-bold text-muted tabular-nums shrink-0">
+                  <span className="text-xs sm:text-[13px] font-bold text-muted tabular-nums shrink-0">
                     Reto {currentIndex + 1}/{questions.length}
                   </span>
                 )}
@@ -561,7 +554,7 @@ export default function ModuleView() {
                 {/* 3 DIVS SEPARADOS: 1) Pregunta centrada, 2) Recurso centrado (si existe), 3) Opciones abajo */}
                 <div className="flex-1 flex flex-col justify-center gap-3 my-auto">
                   <div className="bg-surface rounded-3xl p-5 sm:p-6 shadow-sm flex items-center justify-center">
-                    <div className="text-lg sm:text-xl leading-snug font-bold text-center max-w-2xl">
+                    <div className="text-xl sm:text-2xl leading-snug font-bold text-center max-w-2xl">
                       <MathRenderer text={currentQuestion.prompt_latex} />
                     </div>
                   </div>
@@ -614,10 +607,10 @@ export default function ModuleView() {
                               areShortOptions ? 'w-auto px-4 py-3' : 'w-full px-4 py-3'
                             } text-left rounded-2xl transition-all flex items-center gap-3 cursor-pointer ${optionStyle}`}
                           >
-                            <span className="w-7 h-7 rounded-xl bg-bg font-black text-xs flex items-center justify-center shrink-0">
+                            <span className="w-8 h-8 rounded-xl bg-bg font-black text-sm flex items-center justify-center shrink-0">
                               {opt.id}
                             </span>
-                            <span className="text-sm sm:text-base font-semibold leading-snug">
+                            <span className="text-[16px] sm:text-[17px] font-semibold leading-snug">
                               <MathRenderer text={opt.text} />
                             </span>
                             {submitted && isRight && (
@@ -629,7 +622,7 @@ export default function ModuleView() {
                     </div>
                   ) : (
                     <div className="bg-surface rounded-2xl p-4 flex flex-col items-center space-y-2">
-                      <label className="text-xs font-bold text-muted text-center">
+                      <label className="text-sm font-bold text-muted text-center">
                         Escribe el valor numérico exacto:
                       </label>
                       <input
@@ -639,7 +632,7 @@ export default function ModuleView() {
                         value={numericAnswer}
                         onChange={(e) => setNumericAnswer(e.target.value)}
                         placeholder="Ej: 12000"
-                        className="w-full max-w-xs px-4 py-2.5 rounded-xl bg-bg focus:outline-none focus:ring-2 focus:ring-primary text-lg font-extrabold text-center tabular-nums"
+                        className="w-full max-w-xs px-4 py-3.5 rounded-2xl bg-bg focus:outline-none focus:ring-2 focus:ring-primary text-xl font-extrabold text-center tabular-nums"
                       />
                     </div>
                   )}
@@ -712,7 +705,7 @@ export default function ModuleView() {
                 type="button"
                 disabled={!canVerify}
                 onClick={handleVerify}
-                className="w-full py-3.5 px-6 rounded-2xl bg-primary hover:bg-primary-hover text-white font-black text-sm uppercase tracking-wider disabled:opacity-40 cursor-pointer transition-colors"
+                className="w-full py-4 px-6 rounded-2xl bg-primary hover:bg-primary-hover text-white font-black text-[15px] sm:text-base uppercase tracking-wider disabled:opacity-40 cursor-pointer transition-colors"
               >
                 Comprobar
               </button>

@@ -48,7 +48,7 @@ export default function SidebarShell({ children }) {
   };
 
   return (
-    <div className="min-h-screen bg-bg text-text flex">
+    <div className="min-h-screen w-full overflow-x-clip bg-bg text-text flex">
       <aside className="hidden md:flex md:flex-col md:w-20 xl:w-60 shrink-0 border-r border-border bg-bg sticky top-0 h-screen py-5 px-3 xl:px-4 justify-between">
         <div className="space-y-6">
           <Link
