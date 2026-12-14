@@ -304,7 +304,7 @@ export default function Dashboard() {
 
   const currentRoute = ROUTES_LIST.find((r) => r.id === selectedRouteId) || ROUTES_LIST[0];
   const CurrentRouteLogo = currentRoute.Logo;
-  const currentModuleNum = currentLiveNode?.retoNumber ? Math.ceil(currentLiveNode.retoNumber / 5) : 1;
+  const currentRetoNum = currentLiveNode?.retoNumber || 1;
 
   const updateVisibleModuleOnScroll = () => {
     const anchorY = 180;
@@ -416,51 +416,43 @@ export default function Dashboard() {
           <section className="lg:col-span-7 space-y-3">
             {/* BLOQUE SUPERIOR FIJO CON FONDO SÓLIDO DEL MISMO TONO DE LA RUTA */}
             <div className="sticky top-0 md:top-2 z-30 bg-bg pt-2 pb-2.5 space-y-2.5">
-              {/* Fila superior en móvil y tableta: logo de ruta en el CENTRO con el módulo/reto actual + indicadores */}
+              {/* Fila superior en móvil y tableta: logo de ruta + número de reto actual (ej. SVG 3) y métricas */}
               <div
-                className="relative lg:hidden grid grid-cols-3 items-center px-2 h-[58px] tabular-nums"
+                className="relative lg:hidden flex items-center justify-between px-2.5 h-[58px] tabular-nums"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center">
-                  <span className="text-xs font-black text-muted uppercase tracking-wider">
-                    {currentRoute.shortName}
+                <button
+                  type="button"
+                  onClick={() => setRoutePopoverOpen((o) => !o)}
+                  title={`${currentRoute.shortName} · Reto ${currentRetoNum}`}
+                  aria-label={`Ruta actual: ${currentRoute.shortName}, Reto ${currentRetoNum}`}
+                  className="inline-flex items-center gap-2 cursor-pointer transition-transform active:scale-95"
+                >
+                  <CurrentRouteLogo size={36} />
+                  <span className="text-[16px] font-bold leading-6 text-text">
+                    {currentRetoNum}
                   </span>
-                </div>
+                </button>
 
-                <div className="flex items-center justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setRoutePopoverOpen((o) => !o)}
-                    title={`${currentRoute.shortName} · Módulo ${currentModuleNum}`}
-                    aria-label={`Ruta actual: ${currentRoute.shortName}, Módulo ${currentModuleNum}`}
-                    className="relative inline-flex items-center justify-center cursor-pointer transition-transform active:scale-95"
-                  >
-                    <CurrentRouteLogo size={38} />
-                    <span className="ml-1.5 text-sm font-black text-text">
-                      M{currentModuleNum}
-                    </span>
-                  </button>
-                </div>
-
-                <div className="flex items-center justify-end gap-3 text-[15px] font-bold leading-6">
-                  <span className="inline-flex items-center gap-1 text-amber-500">
-                    <Zap className="w-[22px] h-[22px]" />
+                <div className="flex items-center gap-4 text-[16px] font-bold leading-6">
+                  <span className="inline-flex items-center gap-1.5 text-amber-500">
+                    <Zap className="w-[26px] h-[26px]" />
                     <span>{profile?.xp ?? 0}</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-500">
-                    <MetaIcon size={22} />
+                  <span className="inline-flex items-center gap-1.5 text-emerald-500">
+                    <MetaIcon size={26} />
                     <span>{accuracy}%</span>
                   </span>
-                  <span className="inline-flex items-center gap-1 text-sky-400">
-                    <RetoIcon size={22} />
+                  <span className="inline-flex items-center gap-1.5 text-sky-400">
+                    <RetoIcon size={26} />
                     <span>{completedCount}/{activeNodes.length}</span>
                   </span>
                 </div>
 
                 {/* Bocadillo flotante de rutas sobre la vista sin desplazar hacia abajo */}
                 {routePopoverOpen && (
-                  <div className="sigma-pop-in absolute left-1/2 -translate-x-1/2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
-                    <span className="absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 bg-surface rotate-45" />
+                  <div className="sigma-pop-in absolute left-2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
+                    <span className="absolute -top-1.5 left-4 w-3.5 h-3.5 bg-surface rotate-45" />
                     {ROUTES_LIST.map((rt) => {
                       const isSel = rt.id === selectedRouteId;
                       const RtLogo = rt.Logo;

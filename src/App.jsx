@@ -70,6 +70,14 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/perfil"
+        element={
+          <ProtectedRoute>
+            <Account />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/cuenta"
         element={
           <ProtectedRoute>
