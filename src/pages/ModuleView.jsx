@@ -362,7 +362,7 @@ export default function ModuleView() {
   const passedRequirement = achievedPct >= passingThreshold;
 
   return (
-    <div className="min-h-[100dvh] w-full overflow-x-clip bg-bg text-text flex flex-col justify-between pb-32">
+    <div className="min-h-[100dvh] h-[100dvh] overflow-y-auto bg-bg text-text flex flex-col justify-between pb-28">
       <main
         className={`${
           showGuide ? 'max-w-6xl' : 'max-w-3xl'
@@ -375,12 +375,12 @@ export default function ModuleView() {
             onClick={handleExitToRoute}
             aria-label="Salir a la ruta"
             title="Guardar avance y volver a la ruta"
-            className="p-2.5 rounded-xl text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer shrink-0"
+            className="p-3 rounded-2xl text-muted hover:text-text hover:bg-surface transition-colors cursor-pointer shrink-0"
           >
-            <X w-6 h-6 />
+            <X className="w-6 h-6" />
           </button>
 
-          <div className="flex-1 h-4 bg-surface rounded-full overflow-hidden p-0.5">
+          <div className="flex-1 h-3.5 bg-surface rounded-full overflow-hidden p-0.5">
             <div
               className="h-full bg-primary rounded-full transition-all duration-300"
               style={{ width: `${levelCompleted ? 100 : progressPct}%` }}
@@ -392,12 +392,12 @@ export default function ModuleView() {
             onClick={toggleMode}
             title={mode === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
             aria-label={mode === 'light' ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro'}
-            className="p-2 rounded-xl bg-surface text-muted hover:text-primary transition-colors cursor-pointer shrink-0"
+            className="p-3 rounded-2xl bg-surface text-muted hover:text-primary transition-colors cursor-pointer shrink-0"
           >
             {mode === 'light' ? (
-              <Moon className="w-4 h-4 text-primary" />
+              <Moon className="w-6 h-6 text-primary" />
             ) : (
-              <Sun className="w-4 h-4 text-amber-400" />
+              <Sun className="w-6 h-6 text-amber-400" />
             )}
           </button>
 
@@ -406,16 +406,16 @@ export default function ModuleView() {
             onClick={() => setSoundEnabled((s) => !s)}
             title={soundEnabled ? 'Silenciar efectos' : 'Activar sonidos'}
             aria-label={soundEnabled ? 'Silenciar efectos' : 'Activar sonidos'}
-            className="p-2 rounded-xl bg-surface text-muted hover:text-primary transition-colors cursor-pointer shrink-0"
+            className="p-3 rounded-2xl bg-surface text-muted hover:text-primary transition-colors cursor-pointer shrink-0"
           >
-            {soundEnabled ? <Volume2 className="w-4 h-4 text-primary" /> : <VolumeX className="w-4 h-4" />}
+            {soundEnabled ? <Volume2 className="w-6 h-6 text-primary" /> : <VolumeX className="w-6 h-6" />}
           </button>
 
           <span
             title="Tiempo en este reto"
-            className="text-[13px] sm:text-sm font-extrabold px-3 py-2 rounded-xl bg-surface text-muted flex items-center gap-1.5 tabular-nums shrink-0"
+            className="text-sm sm:text-[15px] font-extrabold px-3.5 py-2.5 rounded-2xl bg-surface text-muted flex items-center gap-1.5 tabular-nums shrink-0"
           >
-            <Clock className="w-3.5 h-3.5 text-primary" />
+            <Clock className="w-5 h-5 text-primary" />
             {formatTimer(elapsedSec)}
           </span>
 
@@ -425,13 +425,13 @@ export default function ModuleView() {
               setShowGuide((prev) => !prev);
               setUsedGuide(true);
             }}
-            className={`px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer transition-colors shrink-0 ${
+            className={`px-4 py-2.5 rounded-2xl text-sm font-extrabold flex items-center gap-2 cursor-pointer transition-colors shrink-0 ${
               showGuide
                 ? 'bg-primary text-white'
                 : 'bg-primary-soft text-primary hover:bg-primary/20'
             }`}
           >
-            <BookOpen className="w-3.5 h-3.5" />
+            <BookOpen className="w-5 h-5" />
             <span className="hidden sm:inline">{showGuide ? 'Cerrar Guía' : 'Guía'}</span>
           </button>
         </div>
@@ -445,11 +445,11 @@ export default function ModuleView() {
           <div className={`${showGuide ? 'md:col-span-7' : ''} flex-1 flex flex-col min-w-0`}>
             {moduleInfo && !levelCompleted && (
               <div className="flex items-center justify-between gap-2 px-1 pb-2 shrink-0">
-                <h1 className="text-[13px] sm:text-sm font-black text-muted uppercase tracking-wider truncate">
+                <h1 className="text-sm sm:text-[15px] font-black text-muted uppercase tracking-wider truncate">
                   {moduleInfo.title}
                 </h1>
                 {currentQuestion && (
-                  <span className="text-xs sm:text-[13px] font-bold text-muted tabular-nums shrink-0">
+                  <span className="text-xs sm:text-sm font-bold text-muted tabular-nums shrink-0">
                     Reto {currentIndex + 1}/{questions.length}
                   </span>
                 )}
@@ -502,7 +502,7 @@ export default function ModuleView() {
                     onClick={handleRestartLevel}
                     className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-th-subtle hover:bg-primary-soft text-text font-extrabold text-sm flex items-center justify-center gap-2 cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
+                    <RotateCcw className="w-6 h-6" />
                     <span>Repetir reto</span>
                   </button>
 
@@ -512,7 +512,7 @@ export default function ModuleView() {
                     className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-primary hover:bg-primary-hover text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-md cursor-pointer"
                   >
                     <span>Volver a los niveles</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <ArrowRight className="w-6 h-6" />
                   </button>
                 </div>
               </div>
@@ -520,7 +520,7 @@ export default function ModuleView() {
               <div className="my-auto anim-success bg-surface rounded-3xl p-5 sm:p-6 space-y-5 shadow-sm">
                 <div className="flex items-center justify-between">
                   <span className="inline-flex items-center gap-1.5 text-primary text-xs font-black uppercase tracking-wider">
-                    <BrainCircuit className="w-4 h-4" />
+                    <BrainCircuit className="w-6 h-6" />
                     <span>Aprendizaje Autónomo</span>
                   </span>
                   <span className="text-[11px] font-bold text-muted uppercase">
@@ -554,7 +554,7 @@ export default function ModuleView() {
                 {/* 3 DIVS SEPARADOS: 1) Pregunta centrada, 2) Recurso centrado (si existe), 3) Opciones abajo */}
                 <div className="flex-1 flex flex-col justify-center gap-3 my-auto">
                   <div className="bg-surface rounded-3xl p-5 sm:p-6 shadow-sm flex items-center justify-center">
-                    <div className="text-xl sm:text-2xl leading-snug font-bold text-center max-w-2xl">
+                    <div className="text-[20px] sm:text-2xl leading-relaxed font-bold text-center max-w-2xl">
                       <MathRenderer text={currentQuestion.prompt_latex} />
                     </div>
                   </div>
@@ -607,10 +607,10 @@ export default function ModuleView() {
                               areShortOptions ? 'w-auto px-4 py-3' : 'w-full px-4 py-3'
                             } text-left rounded-2xl transition-all flex items-center gap-3 cursor-pointer ${optionStyle}`}
                           >
-                            <span className="w-8 h-8 rounded-xl bg-bg font-black text-sm flex items-center justify-center shrink-0">
+                            <span className="w-9 h-9 rounded-xl bg-bg font-black text-sm sm:text-base flex items-center justify-center shrink-0">
                               {opt.id}
                             </span>
-                            <span className="text-[16px] sm:text-[17px] font-semibold leading-snug">
+                            <span className="text-[16px] sm:text-[18px] font-semibold leading-snug">
                               <MathRenderer text={opt.text} />
                             </span>
                             {submitted && isRight && (
@@ -622,7 +622,7 @@ export default function ModuleView() {
                     </div>
                   ) : (
                     <div className="bg-surface rounded-2xl p-4 flex flex-col items-center space-y-2">
-                      <label className="text-sm font-bold text-muted text-center">
+                      <label className="text-sm sm:text-[15px] font-bold text-muted text-center">
                         Escribe el valor numérico exacto:
                       </label>
                       <input
@@ -647,35 +647,35 @@ export default function ModuleView() {
 
           {/* GUÍA TEÓRICA ESTRECHA Y LATERAL EN TABLET/PC (md:col-span-5) SIN TAPAR LA PREGUNTA */}
           {showGuide && (
-            <aside className="fixed inset-x-0 bottom-0 z-40 max-h-[52vh] overflow-y-auto rounded-t-3xl bg-surface p-4 shadow-2xl md:static md:inset-auto md:z-auto md:col-span-5 md:sticky md:top-3 md:max-h-[calc(100dvh-7.5rem)] md:rounded-3xl md:shadow-sm space-y-3 min-w-0 break-words">
+            <aside className="fixed inset-x-0 bottom-0 z-40 max-h-[58vh] overflow-y-auto rounded-t-3xl bg-surface p-5 shadow-2xl md:static md:inset-auto md:z-auto md:col-span-5 md:sticky md:top-3 md:max-h-[calc(100dvh-7.5rem)] md:rounded-3xl md:shadow-sm space-y-4 min-w-0 break-words">
               <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-border">
-                <div className="flex items-center gap-1.5 text-primary font-extrabold text-xs leading-snug">
-                  <Compass className="w-4 h-4 shrink-0" />
+                <div className="flex items-center gap-2 text-primary font-extrabold text-[15px] sm:text-base leading-snug">
+                  <Compass className="w-5 h-5 shrink-0" />
                   <h2>{guide.title}</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowGuide(false)}
                   aria-label="Cerrar guía"
-                  className="p-1 rounded-lg hover:bg-th-subtle text-muted cursor-pointer shrink-0"
+                  className="p-2 rounded-xl hover:bg-th-subtle text-muted cursor-pointer shrink-0"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-6 h-6" />
                 </button>
               </div>
 
-              <p className="text-xs leading-relaxed text-text">
+              <p className="text-[15px] sm:text-[16px] leading-relaxed text-text">
                 <MathRenderer text={guide.concept} />
               </p>
 
-              <div className="p-2.5 rounded-xl bg-bg text-center text-[11px] overflow-x-auto">
+              <div className="p-3.5 rounded-2xl bg-bg text-center text-sm sm:text-[15px] overflow-x-auto">
                 <MathRenderer text={`$$${guide.formula}$$`} />
               </div>
 
-              <div className="p-2.5 rounded-xl bg-primary-soft/60 text-xs leading-relaxed text-text">
+              <div className="p-3.5 rounded-2xl bg-primary-soft/60 text-[14px] sm:text-[15px] leading-relaxed text-text">
                 <MathRenderer text={guide.example} />
               </div>
 
-              <ul className="space-y-1.5 text-[11px] text-muted list-disc pl-4">
+              <ul className="space-y-2 text-[14px] sm:text-[15px] text-muted list-disc pl-5 leading-relaxed">
                 {guide.steps.map((tip, i) => (
                   <li key={i}>
                     <MathRenderer text={tip} />
@@ -726,14 +726,14 @@ export default function ModuleView() {
                 <button
                   type="button"
                   onClick={handleNextStep}
-                  className="w-full sm:w-auto py-3 px-6 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-black text-xs sm:text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
+                  className="w-full sm:w-auto py-3.5 px-6 rounded-2xl bg-white text-emerald-700 hover:bg-emerald-50 font-black text-sm sm:text-[15px] uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm cursor-pointer shrink-0"
                 >
                   <span>
                     {currentIndex + 1 >= questions.length
                       ? 'Excelente · Finalizar'
                       : 'Excelente · Continuar'}
                   </span>
-                  <ArrowRight className="w-4 h-4" />
+                  <ArrowRight className="w-6 h-6" />
                 </button>
               </div>
             ) : (
@@ -758,7 +758,7 @@ export default function ModuleView() {
                     onClick={handleRetrySame}
                     className="py-3 px-4 rounded-2xl bg-black/25 hover:bg-black/35 text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" />
+                    <RotateCcw className="w-5 h-5" />
                     <span>Reintentar</span>
                   </button>
 
@@ -768,7 +768,7 @@ export default function ModuleView() {
                     className="py-3 px-4 rounded-2xl bg-white text-rose-700 hover:bg-rose-50 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
                   >
                     <span>{currentIndex + 1 >= questions.length ? 'Finalizar' : 'Continuar'}</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
+                    <ArrowRight className="w-5 h-5" />
                   </button>
                 </div>
               </div>
