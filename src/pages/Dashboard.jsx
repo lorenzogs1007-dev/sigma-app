@@ -447,7 +447,7 @@ export default function Dashboard() {
       <div
         ref={mobileRouteRef}
         onScroll={updateVisibleModuleOnScroll}
-        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-2 pb-10 md:pb-16"
+        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-0 pb-10 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
@@ -455,17 +455,20 @@ export default function Dashboard() {
         }}
       >
         {routeToast && (
-          <div className="fixed top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-surface text-xs font-bold shadow-lg">
+          <div className="fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-surface text-sm font-bold shadow-xl">
             {routeToast}
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <section className="lg:col-span-7 space-y-3">
-            {/* BLOQUE SUPERIOR FIJO: indicadores grandes sin barra ni bordes + banner del módulo */}
-            <div className="sticky top-0 md:top-2 z-30 bg-bg/95 backdrop-blur-xs pt-1 pb-2 space-y-2.5">
-              {/* Fila superior en móvil y tableta: logo limpio de ruta + indicadores grandes */}
-              <div className="relative lg:hidden flex items-center justify-between px-2 py-1 tabular-nums" onClick={(e) => e.stopPropagation()}>
+            {/* BLOQUE SUPERIOR FIJO: fondo sólido del mismo tono de la ruta (bg-bg) para que nada se transparente ni se confunda */}
+            <div className="sticky top-0 md:top-2 z-30 bg-bg pt-2 pb-2.5 space-y-2.5">
+              {/* Fila superior en móvil y tableta: logo grande de ruta + indicadores grandes */}
+              <div
+                className="relative lg:hidden flex items-center justify-between px-2.5 h-[58px] tabular-nums"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <button
                   type="button"
                   onClick={() => setRoutePopoverOpen((o) => !o)}
@@ -475,29 +478,29 @@ export default function Dashboard() {
                   <RouteLogo
                     kind={currentRoute.kind}
                     color={currentRoute.color}
-                    className="w-8 h-8"
+                    className="w-9 h-9"
                   />
                 </button>
 
-                <div className="flex items-center gap-4 text-sm font-black">
+                <div className="flex items-center gap-4 text-[16px] font-bold leading-6">
                   <span className="inline-flex items-center gap-1.5 text-amber-500">
-                    <Zap className="w-5 h-5" />
-                    {profile?.xp ?? 0}
+                    <Zap className="w-[26px] h-[26px]" />
+                    <span>{profile?.xp ?? 0}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-emerald-500">
-                    <Target className="w-5 h-5" />
-                    {accuracy}%
+                    <Target className="w-[26px] h-[26px]" />
+                    <span>{accuracy}%</span>
                   </span>
-                  <span className="inline-flex items-center gap-1.5 text-primary">
-                    <Award className="w-5 h-5" />
-                    {completedCount}/{activeNodes.length}
+                  <span className="inline-flex items-center gap-1.5 text-sky-400">
+                    <Award className="w-[26px] h-[26px]" />
+                    <span>{completedCount}/{activeNodes.length}</span>
                   </span>
                 </div>
 
-                {/* Bocadillo flotante sobre la vista sin desplazar hacia abajo */}
+                {/* Bocadillo flotante tipo referencia (image_c14e68) sobre la vista */}
                 {routePopoverOpen && (
-                  <div className="absolute left-1 top-full mt-2 z-50 bg-surface rounded-2xl p-3 shadow-2xl flex items-center gap-3">
-                    <span className="absolute -top-1.5 left-4 w-3 h-3 bg-surface rotate-45" />
+                  <div className="absolute left-2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
+                    <span className="absolute -top-1.5 left-4 w-3.5 h-3.5 bg-surface rotate-45" />
                     {ROUTES_LIST.map((rt) => {
                       const isSel = rt.id === selectedRouteId;
                       return (
@@ -505,12 +508,12 @@ export default function Dashboard() {
                           key={rt.id}
                           type="button"
                           onClick={() => handleSelectRoute(rt)}
-                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-xl transition-opacity cursor-pointer ${
+                          className={`flex flex-col items-center gap-1.5 px-2 py-1 rounded-xl transition-opacity cursor-pointer ${
                             isSel ? 'opacity-100' : 'opacity-75 hover:opacity-100'
                           }`}
                         >
-                          <RouteLogo kind={rt.kind} color={rt.color} className="w-10 h-10" />
-                          <span className="text-xs font-extrabold whitespace-nowrap">
+                          <RouteLogo kind={rt.kind} color={rt.color} className="w-11 h-11" />
+                          <span className="text-[13px] font-bold whitespace-nowrap">
                             {rt.shortName}
                           </span>
                         </button>
@@ -523,12 +526,12 @@ export default function Dashboard() {
                         setRoutePopoverOpen(false);
                         triggerRouteNotice('Próximamente podrás crear nuevas rutas');
                       }}
-                      className="flex flex-col items-center gap-1 px-2 py-1 rounded-xl opacity-70 hover:opacity-100 cursor-pointer"
+                      className="flex flex-col items-center gap-1.5 px-2 py-1 rounded-xl opacity-75 hover:opacity-100 cursor-pointer"
                     >
-                      <span className="w-10 h-10 rounded-xl bg-bg flex items-center justify-center">
-                        <Plus className="w-5 h-5" />
+                      <span className="w-11 h-11 rounded-xl bg-bg flex items-center justify-center">
+                        <Plus className="w-6 h-6" />
                       </span>
-                      <span className="text-xs font-bold text-muted">Rutas</span>
+                      <span className="text-[13px] font-bold text-muted">Rutas</span>
                     </button>
                   </div>
                 )}
@@ -539,7 +542,7 @@ export default function Dashboard() {
                 style={{ backgroundColor: activeHeaderModule.color }}
                 className="rounded-2xl text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3 transition-colors duration-300"
               >
-                <h1 className="text-base sm:text-lg font-black tracking-tight truncate">
+                <h1 className="text-[17px] sm:text-lg font-black tracking-tight truncate">
                   {activeHeaderModule.name}
                 </h1>
 
@@ -572,7 +575,7 @@ export default function Dashboard() {
             </div>
 
             {loading ? (
-              <div className="py-24 text-center text-xs font-semibold text-muted">
+              <div className="py-24 text-center text-sm font-semibold text-muted">
                 Cargando ruta de retos...
               </div>
             ) : (
@@ -615,7 +618,7 @@ export default function Dashboard() {
                           <div className="h-px flex-1 bg-border" />
                           <span
                             style={{ color: node.themeColor }}
-                            className="text-[11px] font-black uppercase tracking-wider text-center"
+                            className="text-xs font-black uppercase tracking-wider text-center"
                           >
                             {node.moduleGroup}
                           </span>
@@ -636,7 +639,7 @@ export default function Dashboard() {
                             type="button"
                             onClick={() => setOpenBubbleId(node.id)}
                             style={{ color: node.themeColor }}
-                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface font-black text-[11px] uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
+                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface font-black text-xs uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
                           >
                             EMPEZAR
                             <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface rotate-45" />
@@ -693,33 +696,25 @@ export default function Dashboard() {
                           </button>
                         </div>
 
-                        <span className="mt-2 text-[11px] font-extrabold text-muted">
+                        <span className="mt-2 text-xs font-extrabold text-muted">
                           Reto {node.retoNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
                         </span>
 
+                        {/* Bocadillo centrado y ajustado al ancho de la pantalla en móviles */}
                         {isOpen && (
                           <div
                             style={{
-                              transform: `translateX(calc(-50% - ${node.offsetX}px))`,
                               backgroundColor: node.themeColor,
                             }}
-                            className={`duo-speech-bubble absolute ${
-                              openDownward ? 'top-[calc(100%+12px)]' : 'bottom-[calc(100%+14px)]'
-                            } left-1/2 z-50 w-72 sm:w-80 text-white rounded-2xl p-4 shadow-2xl text-left`}
+                            className={`duo-speech-bubble fixed left-1/2 -translate-x-1/2 ${
+                              openDownward ? 'top-44' : 'bottom-24'
+                            } md:absolute md:left-1/2 md:translate-x-[calc(-50%-var(--node-offset,0px))] ${
+                              openDownward ? 'md:top-[calc(100%+12px)]' : 'md:bottom-[calc(100%+14px)]'
+                            } z-50 w-[calc(100vw-2rem)] max-w-[330px] sm:max-w-[360px] text-white rounded-2xl p-4 shadow-2xl text-left`}
                           >
-                            <span
-                              style={{
-                                left: `calc(50% + ${node.offsetX}px)`,
-                                backgroundColor: node.themeColor,
-                              }}
-                              className={`absolute ${
-                                openDownward ? '-top-2' : '-bottom-2'
-                              } -translate-x-1/2 w-4 h-4 rotate-45`}
-                            />
-
                             <div className="relative z-10">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
+                                <span className="text-[11px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
                                   Reto {node.retoNumber} · {node.totalInChallenge} preguntas
                                 </span>
                                 <button
@@ -734,13 +729,13 @@ export default function Dashboard() {
                               <h3 className="font-black text-base mt-1.5 leading-snug">
                                 {node.title}
                               </h3>
-                              <p className="text-xs text-white/85 mt-1 leading-relaxed">
+                              <p className="text-[13px] text-white/90 mt-1 leading-relaxed">
                                 {node.description}
                               </p>
 
                               <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
                                 <span>
-                                  Avance reto: {node.numer}/{node.totalInChallenge || 12} ({node.challengePct}%)
+                                  Avance: {node.numer}/{node.totalInChallenge || 12} ({node.challengePct}%)
                                 </span>
                                 <span>Meta: {node.reqPct}%</span>
                               </div>
@@ -895,7 +890,6 @@ export default function Dashboard() {
               </div>
             </div>
 
-            {/* MIS RUTAS: minimalista, sin bordes ni cajas internas de distinto color */}
             <div className="bg-surface rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-wider text-muted">
