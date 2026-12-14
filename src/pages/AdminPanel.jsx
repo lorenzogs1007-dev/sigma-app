@@ -55,6 +55,14 @@ const SAMPLE_IMPORT_JSON = JSON.stringify(
   2
 );
 
+const MODULE_COLORS = [
+  { label: 'Violeta', value: '#7544df' },
+  { label: 'Esmeralda', value: '#0d9488' },
+  { label: 'Azul Cobalto', value: '#2563eb' },
+  { label: 'Ámbar', value: '#d97706' },
+  { label: 'Carmesí', value: '#e11d48' },
+];
+
 export default function AdminPanel() {
   const { user, profile } = useAuth();
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
@@ -73,18 +81,17 @@ export default function AdminPanel() {
   const [togglingReg, setTogglingReg] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Descripción activa al hacer clic/hover en los iconos de atajos superiores
   const [activeShortcutHint, setActiveShortcutHint] = useState('');
-
-  // Inspeccionar detalle de preguntas y respuestas de un intento específico
   const [selectedAttemptDetail, setSelectedAttemptDetail] = useState(null);
 
-  // Gestión de Niveles / Retos (Crear / Editar / Activar-Desactivar / Eliminar + Requisito %)
+  // Gestión de Módulos y Retos (Ruta -> Módulo -> Reto N)
   const [isModModalOpen, setIsModModalOpen] = useState(false);
   const [editingModId, setEditingModId] = useState(null);
   const [modCode, setModCode] = useState('');
   const [modTitle, setModTitle] = useState('');
-  const [modLevelGroup, setModLevelGroup] = useState('Nivel 1 · Saber 11°');
+  const [modRouteName, setModRouteName] = useState('Ruta Saber 11°');
+  const [modGroup, setModGroup] = useState('Módulo 1 · Fundamentos Saber 11°');
+  const [modThemeColor, setModThemeColor] = useState('#7544df');
   const [modCompetency, setModCompetency] = useState('Interpretación y Representación');
   const [modDescription, setModDescription] = useState('');
   const [modPassingPct, setModPassingPct] = useState(80);
@@ -96,7 +103,6 @@ export default function AdminPanel() {
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [bankModuleFilter, setBankModuleFilter] = useState('all');
 
-  // Modal Crear / Editar / Duplicar Pregunta + Previsualización
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [showQuestionPreview, setShowQuestionPreview] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -195,13 +201,20 @@ export default function AdminPanel() {
     );
   }
 
-  // CRUD de Niveles y Retos (cada reto = conjunto de preguntas)
   const openCreateModuleModal = () => {
     const nextNum = modules.length + 1;
+    const defaultGroup =
+      nextNum <= 5
+        ? 'Módulo 1 · Fundamentos Saber 11°'
+        : 'Módulo 2 · Razonamiento Avanzado';
+    const defaultColor = nextNum <= 5 ? '#7544df' : '#0d9488';
+
     setEditingModId(null);
     setModCode(`RET-${String(nextNum).padStart(2, '0')}`);
     setModTitle('');
-    setModLevelGroup('Nivel 1 · Saber 11°');
+    setModRouteName('Ruta Saber 11°');
+    setModGroup(defaultGroup);
+    setModThemeColor(defaultColor);
     setModCompetency('Interpretación y Representación');
     setModDescription('');
     setModPassingPct(passingThreshold);
@@ -213,7 +226,9 @@ export default function AdminPanel() {
     setEditingModId(m.id);
     setModCode(m.code || '');
     setModTitle(m.title || '');
-    setModLevelGroup(m.level_group || 'Nivel 1 · Saber 11°');
+    setModRouteName(m.route_name || 'Ruta Saber 11°');
+    setModGroup(m.module_group || 'Módulo 1 · Fundamentos Saber 11°');
+    setModThemeColor(m.theme_color || '#7544df');
     setModCompetency(m.competency || 'Interpretación y Representación');
     setModDescription(m.description || '');
     setModPassingPct(Number(m.passing_threshold) || passingThreshold);
@@ -228,7 +243,6 @@ export default function AdminPanel() {
 
     const cleanPct = Math.min(100, Math.max(10, Number(modPassingPct) || 80));
 
-    // Guardar también en app_settings para mantener compatibilidad con la ruta
     await supabase.from('app_settings').upsert({
       key: 'passing_threshold',
       value: { percent: cleanPct },
@@ -236,16 +250,22 @@ export default function AdminPanel() {
     });
     setPassingThreshold(cleanPct);
 
+    const basePayload = {
+      code: modCode.trim(),
+      title: modTitle.trim(),
+      route_name: modRouteName.trim() || 'Ruta Saber 11°',
+      module_group: modGroup.trim() || 'Módulo 1 · Fundamentos Saber 11°',
+      theme_color: modThemeColor || '#7544df',
+      passing_threshold: cleanPct,
+      competency: modCompetency,
+      description: modDescription.trim(),
+      is_active: modActive,
+    };
+
     if (editingModId) {
       const { error } = await supabase
         .from('modules')
-        .update({
-          code: modCode.trim(),
-          title: modTitle.trim(),
-          competency: modCompetency,
-          description: modDescription.trim(),
-          is_active: modActive,
-        })
+        .update(basePayload)
         .eq('id', editingModId);
       setSavingMod(false);
       if (error) {
@@ -255,12 +275,9 @@ export default function AdminPanel() {
     } else {
       const maxOrder = modules.reduce((acc, m) => Math.max(acc, Number(m.order_index) || 0), 0);
       const { error } = await supabase.from('modules').insert({
-        code: modCode.trim() || `RET-${modules.length + 1}`,
-        title: modTitle.trim(),
-        competency: modCompetency,
-        description: modDescription.trim(),
+        ...basePayload,
+        code: basePayload.code || `RET-${modules.length + 1}`,
         order_index: maxOrder + 1,
-        is_active: modActive,
       });
       setSavingMod(false);
       if (error) {
@@ -674,6 +691,7 @@ export default function AdminPanel() {
           Fecha_Intento: att.created_at,
           Estudiante: st.full_name || 'N/A',
           Usuario: st.email || att.user_id,
+          Modulo: mod.module_group || 'Módulo 1',
           Reto: mod.title || `Reto ${att.module_id}`,
           Intento_Num: att.attempt_number || 1,
           Estado_Intento: att.status === 'exited' ? 'Salió antes de terminar' : 'Completado',
@@ -732,7 +750,7 @@ export default function AdminPanel() {
     },
     {
       id: 'import',
-      label: 'Importar preguntas masivamente desde un archivo o arreglo JSON',
+      label: 'Importar preguntas masivamente desde JSON',
       Icon: Upload,
       style: 'bg-surface hover:bg-th-subtle border border-border text-primary',
       onClick: () => {
@@ -752,12 +770,11 @@ export default function AdminPanel() {
   return (
     <SidebarShell>
       <main className="max-w-6xl mx-auto px-3 sm:px-6 pt-5 pb-12 space-y-5">
-        {/* Cabecera limpia con atajos solo de iconos SVG + descripción al pasar/clic */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h1 className="text-lg sm:text-xl font-black">Panel Docente e Investigación</h1>
             <p className="text-xs text-muted">
-              {activeShortcutHint || 'Gestión de niveles, retos de 12 preguntas, intentos y analítica.'}
+              {activeShortcutHint || 'Gestión de rutas, módulos, retos numerados, intentos y analítica.'}
             </p>
           </div>
 
@@ -785,7 +802,6 @@ export default function AdminPanel() {
           </div>
         </div>
 
-        {/* Pestañas con nomenclatura Nivel -> Retos */}
         <div className="flex flex-wrap gap-2 border-b border-border pb-2.5 text-xs">
           <button
             type="button"
@@ -823,7 +839,7 @@ export default function AdminPanel() {
             }`}
           >
             <Layers className="w-4 h-4" />
-            Niveles y Retos ({modules.length})
+            Módulos y Retos ({modules.length})
           </button>
 
           <button
@@ -908,9 +924,9 @@ export default function AdminPanel() {
                   className="w-full px-3 py-2 rounded-xl bg-bg border border-border"
                 >
                   <option value="all">Todos los retos</option>
-                  {modules.map((m) => (
+                  {modules.map((m, idx) => (
                     <option key={m.id} value={m.id}>
-                      {m.code} · {m.title}
+                      Reto {idx + 1} · {m.title}
                     </option>
                   ))}
                 </select>
@@ -933,7 +949,7 @@ export default function AdminPanel() {
                   <thead className="bg-th-subtle text-text font-bold border-b border-border sticky top-0">
                     <tr>
                       <th className="px-4 py-3">Participante</th>
-                      <th className="px-4 py-3">Avance Nivel</th>
+                      <th className="px-4 py-3">Avance Ruta</th>
                       <th className="px-4 py-3 text-right">Sin Repetición (Meta {passingThreshold}%)</th>
                       <th className="px-4 py-3 text-right">Reintentos</th>
                       <th className="px-4 py-3 text-right">Tiempo Total</th>
@@ -1001,9 +1017,9 @@ export default function AdminPanel() {
                 className="px-3 py-2 rounded-xl bg-bg border border-border"
               >
                 <option value="all">Todos los retos</option>
-                {modules.map((m) => (
+                {modules.map((m, idx) => (
                   <option key={m.id} value={m.id}>
-                    {m.code} · {m.title}
+                    Reto {idx + 1} · {m.title}
                   </option>
                 ))}
               </select>
@@ -1070,11 +1086,11 @@ export default function AdminPanel() {
             </div>
           </div>
         ) : activeTab === 'modulos' ? (
-          /* GESTIÓN DE NIVELES Y RETOS (cada reto = 12 preguntas, requisito % configurable al editar) */
+          /* TABLA DE MÓDULOS Y RETOS: numeración incremental continua (Reto 1, Reto 2, ..., Reto N) sin Nivel 1 · Reto 1 */
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
               <p className="text-xs text-muted">
-                Un <strong>Nivel</strong> agrupa los <strong>Retos</strong> (conjuntos de 12 preguntas). Edita cada reto para ajustar su requisito de aprobación ({passingThreshold}%).
+                Jerarquía: <strong>Ruta → Módulo → Reto N</strong> (numeración incremental continua).
               </p>
               <button
                 type="button"
@@ -1091,11 +1107,11 @@ export default function AdminPanel() {
                 <table className="w-full text-xs text-left border-collapse tabular-nums">
                   <thead className="bg-th-subtle text-text font-bold border-b border-border">
                     <tr>
-                      <th className="px-4 py-3">Secuencia</th>
-                      <th className="px-4 py-3">Código</th>
+                      <th className="px-4 py-3">Reto</th>
+                      <th className="px-4 py-3">Módulo (Agrupación)</th>
                       <th className="px-4 py-3">Nombre del Reto</th>
                       <th className="px-4 py-3">Preguntas</th>
-                      <th className="px-4 py-3">Requisito</th>
+                      <th className="px-4 py-3">Meta</th>
                       <th className="px-4 py-3">Estado</th>
                       <th className="px-4 py-3 text-right">Acciones</th>
                     </tr>
@@ -1103,16 +1119,28 @@ export default function AdminPanel() {
                   <tbody className="divide-y divide-border">
                     {modules.map((m, idx) => {
                       const qCount = questions.filter((q) => q.module_id === m.id).length;
+                      const badgeColor = m.theme_color || '#7544df';
                       return (
                         <tr key={m.id} className={!m.is_active ? 'opacity-65 bg-bg/50' : 'hover:bg-th-subtle/50'}>
-                          <td className="px-4 py-3 font-black">Nivel 1 · Reto {idx + 1}</td>
-                          <td className="px-4 py-3 font-bold text-primary">{m.code}</td>
+                          <td className="px-4 py-3 font-black whitespace-nowrap">
+                            Reto {idx + 1}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              style={{ backgroundColor: `${badgeColor}20`, color: badgeColor }}
+                              className="px-2.5 py-1 rounded-lg font-extrabold text-[11px] inline-block"
+                            >
+                              {m.module_group || 'Módulo 1 · Fundamentos Saber 11°'}
+                            </span>
+                          </td>
                           <td className="px-4 py-3">
                             <p className="font-extrabold">{m.title}</p>
                             <p className="text-[11px] text-muted">{m.competency}</p>
                           </td>
                           <td className="px-4 py-3 font-bold">{qCount} preguntas</td>
-                          <td className="px-4 py-3 font-extrabold text-primary">{passingThreshold}%</td>
+                          <td className="px-4 py-3 font-extrabold text-primary">
+                            {Number(m.passing_threshold) || passingThreshold}%
+                          </td>
                           <td className="px-4 py-3">
                             <button
                               type="button"
@@ -1140,7 +1168,7 @@ export default function AdminPanel() {
                             <button
                               type="button"
                               onClick={() => openEditModuleModal(m)}
-                              title="Editar reto y requisito de aprobación"
+                              title="Editar reto, módulo y requisito de aprobación"
                               className="p-1.5 rounded-lg bg-th-subtle hover:bg-primary-soft text-primary inline-flex cursor-pointer"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -1171,9 +1199,9 @@ export default function AdminPanel() {
                 className="px-3 py-2 rounded-xl bg-surface border border-border font-semibold"
               >
                 <option value="all">Todos los retos ({questions.length} preguntas)</option>
-                {modules.map((m) => (
+                {modules.map((m, idx) => (
                   <option key={m.id} value={m.id}>
-                    {m.code} · {m.title}
+                    Reto {idx + 1} · {m.title}
                   </option>
                 ))}
               </select>
@@ -1436,12 +1464,12 @@ export default function AdminPanel() {
         </div>
       </ModalPortal>
 
-      {/* MODAL CREAR / EDITAR RETO (con Requisito de aprobación sin repetición integrado) */}
+      {/* MODAL CREAR / EDITAR RETO DENTRO DE UN MÓDULO */}
       <ModalPortal isOpen={isModModalOpen} onClose={() => setIsModModalOpen(false)}>
         <div className="px-5 py-3.5 bg-th-subtle border-b border-border flex items-center justify-between">
           <span className="font-bold text-sm flex items-center gap-1.5">
             <Layers className="w-4 h-4 text-primary" />
-            {editingModId ? 'Editar Reto del Nivel' : 'Crear Nuevo Reto (12 preguntas)'}
+            {editingModId ? 'Editar Reto y Módulo' : 'Crear Nuevo Reto'}
           </span>
           <button onClick={() => setIsModModalOpen(false)} className="p-1 rounded hover:bg-surface cursor-pointer">
             <X className="w-4 h-4" />
@@ -1449,6 +1477,30 @@ export default function AdminPanel() {
         </div>
 
         <form onSubmit={handleSaveModule} className="p-5 space-y-3 text-xs">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <label className="block font-semibold mb-1">Ruta</label>
+              <input
+                type="text"
+                value={modRouteName}
+                onChange={(e) => setModRouteName(e.target.value)}
+                placeholder="Ruta Saber 11°"
+                className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold mb-1">Módulo (Agrupación)</label>
+              <input
+                type="text"
+                required
+                value={modGroup}
+                onChange={(e) => setModGroup(e.target.value)}
+                placeholder="Módulo 2 · Razonamiento Avanzado"
+                className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
+              />
+            </div>
+          </div>
+
           <div className="grid grid-cols-3 gap-2.5">
             <div>
               <label className="block font-semibold mb-1">Código</label>
@@ -1476,13 +1528,21 @@ export default function AdminPanel() {
 
           <div className="grid grid-cols-2 gap-2.5">
             <div>
-              <label className="block font-semibold mb-1">Nivel al que pertenece</label>
-              <input
-                type="text"
-                value={modLevelGroup}
-                onChange={(e) => setModLevelGroup(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg bg-bg border border-border"
-              />
+              <label className="block font-semibold mb-1">Color del Módulo</label>
+              <div className="flex items-center gap-1.5 pt-1">
+                {MODULE_COLORS.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    onClick={() => setModThemeColor(c.value)}
+                    title={c.label}
+                    style={{ backgroundColor: c.value }}
+                    className={`w-7 h-7 rounded-lg cursor-pointer transition-transform ${
+                      modThemeColor === c.value ? 'scale-110 ring-2 ring-offset-2 ring-primary' : 'opacity-75'
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
             <div>
               <label className="block font-semibold mb-1">Requisito aprobación sin repetición (%)</label>
@@ -1579,7 +1639,6 @@ export default function AdminPanel() {
             </div>
           )}
 
-          {/* Vista previa completa de cómo la verá el estudiante */}
           {showQuestionPreview && (
             <div className="p-4 rounded-2xl bg-bg border border-primary/40 space-y-3">
               <p className="text-[10px] font-black uppercase tracking-wider text-primary">
@@ -1631,9 +1690,9 @@ export default function AdminPanel() {
                 onChange={(e) => setModuleId(e.target.value)}
                 className="w-full px-2.5 py-2 rounded-lg bg-bg border border-border"
               >
-                {modules.map((m) => (
+                {modules.map((m, idx) => (
                   <option key={m.id} value={m.id}>
-                    {m.code} · {m.title}
+                    Reto {idx + 1} · {m.title}
                   </option>
                 ))}
               </select>

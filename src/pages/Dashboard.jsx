@@ -28,42 +28,52 @@ import MathRenderer from '../components/math/MathRenderer';
 const DEFAULT_MODULES = [
   {
     id: 1,
-    code: 'MOD-01',
+    code: 'RET-01',
     title: 'Porcentajes y descuentos',
     competency: 'Interpretación y Representación',
     description: 'Compara ofertas, calcula descuentos sucesivos y justifica decisiones.',
+    module_group: 'Módulo 1 · Fundamentos Saber 11°',
+    theme_color: '#7544df',
     is_active: true,
   },
   {
     id: 2,
-    code: 'MOD-02',
+    code: 'RET-02',
     title: 'Ecuaciones y equivalencia',
     competency: 'Formulación y Ejecución',
     description: 'Modela situaciones cotidianas con ecuaciones lineales y valida soluciones.',
+    module_group: 'Módulo 1 · Fundamentos Saber 11°',
+    theme_color: '#7544df',
     is_active: true,
   },
   {
     id: 3,
-    code: 'MOD-03',
+    code: 'RET-03',
     title: 'Funciones y relaciones',
     competency: 'Interpretación y Representación',
     description: 'Analiza tablas, tasas de cambio, gráficas y modelos lineales.',
+    module_group: 'Módulo 1 · Fundamentos Saber 11°',
+    theme_color: '#7544df',
     is_active: true,
   },
   {
     id: 4,
-    code: 'MOD-04',
+    code: 'RET-04',
     title: 'Áreas y perímetros',
     competency: 'Formulación y Ejecución',
     description: 'Resuelve problemas geométricos de perímetros, áreas y escalamiento en SVG.',
+    module_group: 'Módulo 1 · Fundamentos Saber 11°',
+    theme_color: '#7544df',
     is_active: true,
   },
   {
     id: 5,
-    code: 'MOD-05',
+    code: 'RET-05',
     title: 'Estadística y probabilidad',
     competency: 'Argumentación',
     description: 'Interpreta tablas de frecuencia, gráficas de barras, media y probabilidad.',
+    module_group: 'Módulo 1 · Fundamentos Saber 11°',
+    theme_color: '#7544df',
     is_active: true,
   },
 ];
@@ -73,6 +83,7 @@ const DUO_WAVE_X = [0, 45, 70, 45, 0, -45, -70, -45];
 export default function Dashboard() {
   const { user, profile } = useAuth();
   const mobileRouteRef = useRef(null);
+  const nodeRefs = useRef({});
 
   const [modules, setModules] = useState(DEFAULT_MODULES);
   const [progressStats, setProgressStats] = useState({});
@@ -82,6 +93,12 @@ export default function Dashboard() {
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
   const [isGeneralGuideOpen, setIsGeneralGuideOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+
+  // Módulo activo según la posición de scroll en la ruta
+  const [activeHeaderModule, setActiveHeaderModule] = useState({
+    name: 'Módulo 1 · Fundamentos Saber 11°',
+    color: '#7544df',
+  });
 
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
 
@@ -109,10 +126,17 @@ export default function Dashboard() {
         setPassingThreshold(Number(thresholdSetting.value.percent));
       }
 
-      // Mostrar módulos activos a estudiantes, o todos (activos e inactivos en gris) a docentes/admin
       const rawMods = mods && mods.length > 0 ? mods : DEFAULT_MODULES;
       const visibleMods = isStaff ? rawMods : rawMods.filter((m) => m.is_active !== false);
-      setModules(visibleMods.length > 0 ? visibleMods : DEFAULT_MODULES);
+      const finalMods = visibleMods.length > 0 ? visibleMods : DEFAULT_MODULES;
+      setModules(finalMods);
+
+      if (finalMods[0]) {
+        setActiveHeaderModule({
+          name: finalMods[0].module_group || 'Módulo 1 · Fundamentos Saber 11°',
+          color: finalMods[0].theme_color || '#7544df',
+        });
+      }
 
       const passedMap = {};
       (attempts || []).forEach((att) => {
@@ -145,26 +169,29 @@ export default function Dashboard() {
   const totalCorrect = Object.values(progressStats).reduce((acc, s) => acc + s.correct, 0);
   const accuracy = totalAnswered > 0 ? Math.round((totalCorrect / totalAnswered) * 100) : 0;
 
-  const isNodePassed = (modId) => {
-    if (passedFromAttempts[modId]) return true;
-    const st = progressStats[modId];
+  const isNodePassed = (mod) => {
+    if (passedFromAttempts[mod.id]) return true;
+    const reqPct = Number(mod.passing_threshold) || passingThreshold;
+    const st = progressStats[mod.id];
     if (!st) return false;
     const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
     const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
     if (denom === 0) return false;
-    return Math.round((numer / denom) * 100) >= passingThreshold;
+    return Math.round((numer / denom) * 100) >= reqPct;
   };
 
+  // Numeración incremental continua: Reto 1, Reto 2, ..., Reto N sin importar el módulo
   const logicalNodes = modules.map((mod, idx) => {
     const isInactive = mod.is_active === false;
+    const reqPct = Number(mod.passing_threshold) || passingThreshold;
     const st = progressStats[mod.id] || { total: 0, correct: 0, firstTotal: 0, firstCorrect: 0 };
     const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
     const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
     const firstAcc = denom > 0 ? Math.round((numer / denom) * 100) : 0;
 
-    const isCompleted = !isInactive && isNodePassed(mod.id);
+    const isCompleted = !isInactive && isNodePassed(mod);
     const prevMod = idx > 0 ? modules[idx - 1] : null;
-    const prevCompleted = !prevMod || isNodePassed(prevMod.id);
+    const prevCompleted = !prevMod || isNodePassed(prevMod);
 
     const status = isInactive
       ? 'inactive'
@@ -176,7 +203,10 @@ export default function Dashboard() {
 
     return {
       ...mod,
-      levelNumber: idx + 1,
+      retoNumber: idx + 1,
+      moduleGroup: mod.module_group || `Módulo ${Math.floor(idx / 5) + 1}`,
+      themeColor: mod.theme_color || (idx >= 5 ? '#0d9488' : '#7544df'),
+      reqPct,
       offsetX: DUO_WAVE_X[idx % DUO_WAVE_X.length],
       stats: st,
       firstAcc,
@@ -190,12 +220,44 @@ export default function Dashboard() {
     logicalNodes.find((n) => n.status !== 'inactive') ||
     logicalNodes[0];
 
+  // Detectar al hacer scroll qué módulo está en la parte superior visible para actualizar el color y nombre de la cabecera
+  const updateVisibleModuleOnScroll = () => {
+    const anchorY = 170;
+    let bestNode = null;
+    let bestDist = Infinity;
+
+    ascendingNodes.forEach((node) => {
+      const el = nodeRefs.current[node.id];
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const dist = Math.abs(rect.top - anchorY);
+      if (rect.top <= window.innerHeight * 0.72 && dist < bestDist) {
+        bestDist = dist;
+        bestNode = node;
+      }
+    });
+
+    if (bestNode) {
+      setActiveHeaderModule((prev) =>
+        prev.name === bestNode.moduleGroup && prev.color === bestNode.themeColor
+          ? prev
+          : { name: bestNode.moduleGroup, color: bestNode.themeColor }
+      );
+    }
+  };
+
+  useEffect(() => {
+    window.addEventListener('scroll', updateVisibleModuleOnScroll, { passive: true });
+    return () => window.removeEventListener('scroll', updateVisibleModuleOnScroll);
+  });
+
   const scrollToBottomStart = () => {
     if (window.innerWidth < 768 && mobileRouteRef.current) {
       mobileRouteRef.current.scrollTop = mobileRouteRef.current.scrollHeight;
     } else {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
     }
+    setTimeout(updateVisibleModuleOnScroll, 350);
   };
 
   useEffect(() => {
@@ -205,6 +267,7 @@ export default function Dashboard() {
       } else {
         window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'smooth' });
       }
+      setTimeout(updateVisibleModuleOnScroll, 200);
     }
   }, [loading]);
 
@@ -230,7 +293,7 @@ export default function Dashboard() {
     {
       id: 'streak',
       value: totalAnswered,
-      label: 'Retos resueltos',
+      label: 'Ítems resueltos',
       detail: 'Total de ejercicios practicados en los retos.',
       color: 'text-orange-500',
       Icon: Flame,
@@ -239,7 +302,7 @@ export default function Dashboard() {
       id: 'rank',
       value: `${activeNodes.filter((n) => n.status === 'completed').length}/${activeNodes.length}`,
       label: 'Retos superados',
-      detail: `Requiere ${passingThreshold}% sin repetición en cada reto.`,
+      detail: 'Retos completados cumpliendo la meta sin repetición.',
       color: 'text-primary',
       Icon: Award,
     },
@@ -249,6 +312,7 @@ export default function Dashboard() {
     <SidebarShell>
       <div
         ref={mobileRouteRef}
+        onScroll={updateVisibleModuleOnScroll}
         className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-10 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
@@ -257,15 +321,14 @@ export default function Dashboard() {
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <section className="lg:col-span-7 space-y-6">
-            <div className="sticky top-0 md:top-3 z-30 rounded-2xl bg-primary text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/80">
-                  RUTA ASCENDENTE · META POR RETO: {passingThreshold}%
-                </p>
-                <h1 className="text-base sm:text-lg font-black tracking-tight truncate mt-0.5">
-                  {currentLiveNode?.title || 'Porcentajes y descuentos'}
-                </h1>
-              </div>
+            {/* CABECERA FIJA: muestra ÚNICAMENTE el nombre del Módulo en grande y cambia de color con el scroll */}
+            <div
+              style={{ backgroundColor: activeHeaderModule.color }}
+              className="sticky top-0 md:top-3 z-30 rounded-2xl text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3 transition-colors duration-300"
+            >
+              <h1 className="text-base sm:text-lg font-black tracking-tight truncate">
+                {activeHeaderModule.name}
+              </h1>
 
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -274,7 +337,7 @@ export default function Dashboard() {
                     e.stopPropagation();
                     scrollToBottomStart();
                   }}
-                  title="Bajar al Nivel 1 (inicio)"
+                  title="Bajar al Reto 1 (inicio)"
                   className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
                 >
                   <ArrowDown className="w-4 h-4" />
@@ -294,24 +357,20 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="flex items-center gap-3 px-2 pt-2">
-              <div className="h-px flex-1 bg-border" />
-              <span className="text-[11px] font-extrabold text-muted uppercase tracking-wider">
-                Cima · Nivel {logicalNodes.length}
-              </span>
-              <div className="h-px flex-1 bg-border" />
-            </div>
-
             {loading ? (
               <div className="py-24 text-center text-xs font-semibold text-muted">
-                Cargando ruta de niveles...
+                Cargando ruta de retos...
               </div>
             ) : (
-              <div className="relative flex flex-col items-center py-8 space-y-11 select-none">
+              <div className="relative flex flex-col items-center py-6 space-y-11 select-none">
                 {ascendingNodes.map((node, ascIdx) => {
                   const isOpen = openBubbleId === node.id;
                   const isCurrent = node.id === currentLiveNode?.id;
                   const openDownward = ascIdx <= 1;
+
+                  const prevAscNode = ascIdx > 0 ? ascendingNodes[ascIdx - 1] : null;
+                  const isNewModuleBoundary =
+                    !prevAscNode || prevAscNode.moduleGroup !== node.moduleGroup;
 
                   const btnStyle =
                     node.status === 'inactive'
@@ -319,7 +378,7 @@ export default function Dashboard() {
                       : node.status === 'completed'
                       ? 'duo-btn-completed text-white'
                       : node.status === 'live'
-                      ? 'duo-btn-live text-white'
+                      ? 'text-white shadow-lg'
                       : 'duo-btn-locked text-muted';
 
                   const NodeIcon =
@@ -329,144 +388,178 @@ export default function Dashboard() {
                       ? Check
                       : node.status === 'live'
                       ? Star
-                      : node.levelNumber % 3 === 0
+                      : node.retoNumber % 3 === 0
                       ? BookOpen
-                      : node.levelNumber % 2 === 0
+                      : node.retoNumber % 2 === 0
                       ? Headphones
                       : Lock;
 
                   return (
-                    <div
-                      key={node.id}
-                      style={{ transform: `translateX(${node.offsetX}px)` }}
-                      onClick={(e) => e.stopPropagation()}
-                      className={`relative flex flex-col items-center ${isOpen ? 'z-40' : 'z-10'}`}
-                    >
-                      {isCurrent && !isOpen && (
-                        <button
-                          type="button"
-                          onClick={() => setOpenBubbleId(node.id)}
-                          className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface text-primary border border-border font-black text-[11px] uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
-                        >
-                          EMPEZAR
-                          <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface border-r border-b border-border rotate-45" />
-                        </button>
-                      )}
-
-                      <div className="relative flex items-center justify-center">
-                        {isCurrent && (
-                          <svg className="w-[5.8rem] h-[5.8rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r="44"
-                              fill="none"
-                              stroke="var(--border-color)"
-                              strokeWidth="6"
-                            />
-                            <circle
-                              cx="50"
-                              cy="50"
-                              r="44"
-                              fill="none"
-                              stroke="var(--color-primary)"
-                              strokeWidth="6"
-                              strokeDasharray="276"
-                              strokeDashoffset={276 - (276 * Math.min(node.firstAcc || 25, 100)) / 100}
-                              strokeLinecap="round"
-                            />
-                          </svg>
-                        )}
-
-                        <button
-                          type="button"
-                          onClick={() => setOpenBubbleId(isOpen ? null : node.id)}
-                          aria-expanded={isOpen}
-                          aria-label={`Nivel ${node.levelNumber}: ${node.title}`}
-                          className={`${isCurrent ? 'absolute' : ''} w-[4.4rem] h-[4.4rem] rounded-full flex items-center justify-center transition-transform cursor-pointer ${btnStyle} ${
-                            isOpen ? 'scale-105' : 'hover:scale-105'
-                          }`}
-                        >
-                          <NodeIcon
-                            className={`w-7 h-7 ${
-                              node.status === 'live' ? 'fill-current' : 'stroke-[2.4]'
-                            }`}
-                          />
-                        </button>
-                      </div>
-
-                      <span className="mt-2 text-[11px] font-extrabold text-muted">
-                        Nivel {node.levelNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
-                      </span>
-
-                      {isOpen && (
-                        <div
-                          style={{ transform: `translateX(calc(-50% - ${node.offsetX}px))` }}
-                          className={`duo-speech-bubble absolute ${
-                            openDownward ? 'top-[calc(100%+12px)]' : 'bottom-[calc(100%+14px)]'
-                          } left-1/2 z-50 w-72 sm:w-80 bg-primary text-white rounded-2xl p-4 shadow-2xl text-left`}
-                        >
+                    <div key={node.id} className="w-full flex flex-col items-center">
+                      {/* Separador visual entre agrupaciones de Módulo */}
+                      {isNewModuleBoundary && (
+                        <div className="w-full flex items-center gap-3 px-2 mb-8">
+                          <div className="h-px flex-1 bg-border" />
                           <span
-                            style={{ left: `calc(50% + ${node.offsetX}px)` }}
-                            className={`absolute ${
-                              openDownward ? '-top-2' : '-bottom-2'
-                            } -translate-x-1/2 w-4 h-4 bg-primary rotate-45`}
-                          />
-
-                          <div className="relative z-10">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
-                                Nivel {node.levelNumber} de {logicalNodes.length} · {node.code}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => setOpenBubbleId(null)}
-                                className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
-                              >
-                                <X className="w-4 h-4" />
-                              </button>
-                            </div>
-
-                            <h3 className="font-black text-base mt-1.5 leading-snug">
-                              {node.title}
-                            </h3>
-                            <p className="text-xs text-white/85 mt-1 leading-relaxed">
-                              {node.description}
-                            </p>
-
-                            <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
-                              <span>
-                                Sin repetición: {node.firstAcc}% ({node.stats.correct}/{node.stats.total} aciertos)
-                              </span>
-                              <span>Meta: {passingThreshold}%</span>
-                            </div>
-
-                            <div className="mt-3">
-                              {node.status === 'inactive' ? (
-                                <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
-                                  Módulo inactivo · Cargando preguntas
-                                </div>
-                              ) : node.status === 'locked' ? (
-                                <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
-                                  Alcanza {passingThreshold}% en el Nivel {node.levelNumber - 1}
-                                </div>
-                              ) : (
-                                <Link
-                                  to={`/modulo/${node.id}`}
-                                  className="w-full py-2.5 px-4 rounded-xl bg-white text-primary hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
-                                >
-                                  <Play className="w-3.5 h-3.5 fill-current" />
-                                  <span>
-                                    {node.status === 'completed'
-                                      ? 'Repasar (+15 XP)'
-                                      : 'Empezar (+15 XP)'}
-                                  </span>
-                                </Link>
-                              )}
-                            </div>
-                          </div>
+                            style={{ color: node.themeColor }}
+                            className="text-[11px] font-black uppercase tracking-wider text-center"
+                          >
+                            {node.moduleGroup}
+                          </span>
+                          <div className="h-px flex-1 bg-border" />
                         </div>
                       )}
+
+                      <div
+                        ref={(el) => {
+                          nodeRefs.current[node.id] = el;
+                        }}
+                        style={{ transform: `translateX(${node.offsetX}px)` }}
+                        onClick={(e) => e.stopPropagation()}
+                        className={`relative flex flex-col items-center ${isOpen ? 'z-40' : 'z-10'}`}
+                      >
+                        {isCurrent && !isOpen && (
+                          <button
+                            type="button"
+                            onClick={() => setOpenBubbleId(node.id)}
+                            style={{ color: node.themeColor }}
+                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface border border-border font-black text-[11px] uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
+                          >
+                            EMPEZAR
+                            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface border-r border-b border-border rotate-45" />
+                          </button>
+                        )}
+
+                        <div className="relative flex items-center justify-center">
+                          {isCurrent && (
+                            <svg className="w-[5.8rem] h-[5.8rem] -rotate-90 pointer-events-none" viewBox="0 0 100 100">
+                              <circle
+                                cx="50"
+                                cy="50"
+                                r="44"
+                                fill="none"
+                                stroke="var(--border-color)"
+                                strokeWidth="6"
+                              />
+                              <circle
+                                cx="50"
+                                cy="50"
+                                r="44"
+                                fill="none"
+                                stroke={node.themeColor}
+                                strokeWidth="6"
+                                strokeDasharray="276"
+                                strokeDashoffset={276 - (276 * Math.min(node.firstAcc || 25, 100)) / 100}
+                                strokeLinecap="round"
+                              />
+                            </svg>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => setOpenBubbleId(isOpen ? null : node.id)}
+                            aria-expanded={isOpen}
+                            aria-label={`Reto ${node.retoNumber}: ${node.title}`}
+                            style={
+                              node.status === 'live'
+                                ? {
+                                    backgroundColor: node.themeColor,
+                                    boxShadow: `0 6px 0 color-mix(in srgb, ${node.themeColor} 72%, #000)`,
+                                  }
+                                : undefined
+                            }
+                            className={`${isCurrent ? 'absolute' : ''} w-[4.4rem] h-[4.4rem] rounded-full flex items-center justify-center transition-transform cursor-pointer ${btnStyle} ${
+                              isOpen ? 'scale-105' : 'hover:scale-105'
+                            }`}
+                          >
+                            <NodeIcon
+                              className={`w-7 h-7 ${
+                                node.status === 'live' ? 'fill-current' : 'stroke-[2.4]'
+                              }`}
+                            />
+                          </button>
+                        </div>
+
+                        <span className="mt-2 text-[11px] font-extrabold text-muted">
+                          Reto {node.retoNumber} {node.status === 'inactive' ? '(En preparación)' : ''}
+                        </span>
+
+                        {isOpen && (
+                          <div
+                            style={{
+                              transform: `translateX(calc(-50% - ${node.offsetX}px))`,
+                              backgroundColor: node.themeColor,
+                            }}
+                            className={`duo-speech-bubble absolute ${
+                              openDownward ? 'top-[calc(100%+12px)]' : 'bottom-[calc(100%+14px)]'
+                            } left-1/2 z-50 w-72 sm:w-80 text-white rounded-2xl p-4 shadow-2xl text-left`}
+                          >
+                            <span
+                              style={{
+                                left: `calc(50% + ${node.offsetX}px)`,
+                                backgroundColor: node.themeColor,
+                              }}
+                              className={`absolute ${
+                                openDownward ? '-top-2' : '-bottom-2'
+                              } -translate-x-1/2 w-4 h-4 rotate-45`}
+                            />
+
+                            <div className="relative z-10">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
+                                  Reto {node.retoNumber} · {node.code}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenBubbleId(null)}
+                                  className="p-0.5 rounded hover:bg-white/15 cursor-pointer"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              <h3 className="font-black text-base mt-1.5 leading-snug">
+                                {node.title}
+                              </h3>
+                              <p className="text-xs text-white/85 mt-1 leading-relaxed">
+                                {node.description}
+                              </p>
+
+                              <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
+                                <span>
+                                  Sin repetición: {node.firstAcc}% ({node.stats.correct}/{node.stats.total})
+                                </span>
+                                <span>Meta: {node.reqPct}%</span>
+                              </div>
+
+                              <div className="mt-3">
+                                {node.status === 'inactive' ? (
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                    Reto inactivo · Cargando preguntas
+                                  </div>
+                                ) : node.status === 'locked' ? (
+                                  <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
+                                    Alcanza {node.reqPct}% en el Reto {node.retoNumber - 1}
+                                  </div>
+                                ) : (
+                                  <Link
+                                    to={`/modulo/${node.id}`}
+                                    style={{ color: node.themeColor }}
+                                    className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-white/95 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shadow-md"
+                                  >
+                                    <Play className="w-3.5 h-3.5 fill-current" />
+                                    <span>
+                                      {node.status === 'completed'
+                                        ? 'Repasar (+15 XP)'
+                                        : 'Empezar (+15 XP)'}
+                                    </span>
+                                  </Link>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   );
                 })}
@@ -476,7 +569,7 @@ export default function Dashboard() {
             <div className="flex items-center gap-3 px-2 pt-2">
               <div className="h-px flex-1 bg-border" />
               <span className="text-xs font-extrabold text-primary uppercase tracking-wider">
-                Inicio de la Ruta · Nivel 1
+                Inicio de la Ruta · Reto 1
               </span>
               <div className="h-px flex-1 bg-border" />
             </div>
