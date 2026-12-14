@@ -4,15 +4,10 @@ import {
   Play,
   Check,
   Lock,
-  Star,
   BookOpen,
   Headphones,
-  Award,
-  Flame,
   BarChart3,
-  FileText,
   Trophy,
-  Target,
   Zap,
   ArrowDown,
   Compass,
@@ -25,6 +20,18 @@ import { STAGE_GENERAL_GUIDE } from '../data/autonomyTemplates';
 import SidebarShell from '../components/layout/SidebarShell';
 import ModalPortal from '../components/layout/ModalPortal';
 import MathRenderer from '../components/math/MathRenderer';
+import {
+  RouteSaber11Logo,
+  RouteLecturaLogo,
+  RouteCienciasLogo,
+  GuiaIcon,
+  RetoIcon,
+  MetaIcon,
+  RachaIcon,
+  RutaIlustracionCompas,
+  RutaIlustracionGeometria,
+  RutaIlustracionGrafica,
+} from '../components/brand';
 
 const DEFAULT_MODULES = [
   {
@@ -95,80 +102,23 @@ const ROUTES_LIST = [
     shortName: 'Saber 11',
     color: '#7544df',
     available: true,
-    kind: 'math',
+    Logo: RouteSaber11Logo,
   },
   {
     id: 'lectura',
     shortName: 'Lectura',
     color: '#2563eb',
     available: false,
-    kind: 'reading',
+    Logo: RouteLecturaLogo,
   },
   {
     id: 'ciencias',
     shortName: 'Ciencias',
     color: '#0d9488',
     available: false,
-    kind: 'science',
+    Logo: RouteCienciasLogo,
   },
 ];
-
-function RouteLogo({ kind, color, className = 'w-8 h-8' }) {
-  if (kind === 'reading') {
-    return (
-      <svg viewBox="0 0 36 36" className={className} style={{ color }}>
-        <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
-        <path
-          d="M12 12h12M12 18h12M12 24h8"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    );
-  }
-  if (kind === 'science') {
-    return (
-      <svg viewBox="0 0 36 36" className={className} style={{ color }}>
-        <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
-        <circle cx="18" cy="18" r="3.2" fill="currentColor" />
-        <ellipse
-          cx="18"
-          cy="18"
-          rx="9"
-          ry="4.2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          transform="rotate(30 18 18)"
-        />
-        <ellipse
-          cx="18"
-          cy="18"
-          rx="9"
-          ry="4.2"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          transform="rotate(-30 18 18)"
-        />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 36 36" className={className} style={{ color }}>
-      <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
-      <path
-        d="M23 12.5H13.5l5.5 5.5-5.5 5.5H23"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 const DUO_WAVE_X = [0, 45, 70, 45, 0, -45, -70, -45];
 
@@ -353,6 +303,7 @@ export default function Dashboard() {
     logicalNodes[0];
 
   const currentRoute = ROUTES_LIST.find((r) => r.id === selectedRouteId) || ROUTES_LIST[0];
+  const CurrentRouteLogo = currentRoute.Logo;
 
   const updateVisibleModuleOnScroll = () => {
     const anchorY = 180;
@@ -422,15 +373,15 @@ export default function Dashboard() {
       label: 'Precisión global',
       detail: `${totalCorrect} aciertos de ${totalAnswered} intentos registrados.`,
       color: 'text-emerald-500',
-      Icon: Target,
+      Icon: MetaIcon,
     },
     {
       id: 'streak',
       value: totalAnswered,
-      label: 'Ítems resueltos',
+      label: 'Constancia / Ítems',
       detail: 'Total de ejercicios practicados en los retos.',
       color: 'text-orange-500',
-      Icon: Flame,
+      Icon: RachaIcon,
     },
     {
       id: 'rank',
@@ -438,7 +389,7 @@ export default function Dashboard() {
       label: 'Retos superados',
       detail: 'Retos aprobados cumpliendo el porcentaje sobre el total de preguntas.',
       color: 'text-primary',
-      Icon: Award,
+      Icon: RetoIcon,
     },
   ];
 
@@ -455,16 +406,16 @@ export default function Dashboard() {
         }}
       >
         {routeToast && (
-          <div className="fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-surface text-sm font-bold shadow-xl">
+          <div className="fixed top-4 right-4 z-50 px-4 py-2.5 rounded-xl bg-surface text-sm font-bold shadow-xl sigma-pop-in">
             {routeToast}
           </div>
         )}
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
           <section className="lg:col-span-7 space-y-3">
-            {/* BLOQUE SUPERIOR FIJO: fondo sólido del mismo tono de la ruta (bg-bg) para que nada se transparente ni se confunda */}
+            {/* BLOQUE SUPERIOR FIJO CON FONDO SÓLIDO DEL MISMO TONO DE LA RUTA */}
             <div className="sticky top-0 md:top-2 z-30 bg-bg pt-2 pb-2.5 space-y-2.5">
-              {/* Fila superior en móvil y tableta: logo grande de ruta + indicadores grandes */}
+              {/* Fila superior en móvil y tableta: logo SIGMA de ruta + indicadores grandes */}
               <div
                 className="relative lg:hidden flex items-center justify-between px-2.5 h-[58px] tabular-nums"
                 onClick={(e) => e.stopPropagation()}
@@ -473,13 +424,10 @@ export default function Dashboard() {
                   type="button"
                   onClick={() => setRoutePopoverOpen((o) => !o)}
                   title={currentRoute.shortName}
-                  className="flex items-center gap-1.5 cursor-pointer"
+                  aria-label={`Ruta actual: ${currentRoute.shortName}`}
+                  className="flex items-center gap-1.5 cursor-pointer transition-transform active:scale-95"
                 >
-                  <RouteLogo
-                    kind={currentRoute.kind}
-                    color={currentRoute.color}
-                    className="w-9 h-9"
-                  />
+                  <CurrentRouteLogo size={36} />
                 </button>
 
                 <div className="flex items-center gap-4 text-[16px] font-bold leading-6">
@@ -488,21 +436,22 @@ export default function Dashboard() {
                     <span>{profile?.xp ?? 0}</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-emerald-500">
-                    <Target className="w-[26px] h-[26px]" />
+                    <MetaIcon size={26} />
                     <span>{accuracy}%</span>
                   </span>
                   <span className="inline-flex items-center gap-1.5 text-sky-400">
-                    <Award className="w-[26px] h-[26px]" />
+                    <RetoIcon size={26} />
                     <span>{completedCount}/{activeNodes.length}</span>
                   </span>
                 </div>
 
-                {/* Bocadillo flotante tipo referencia (image_c14e68) sobre la vista */}
+                {/* Bocadillo flotante de rutas sobre la vista sin desplazar hacia abajo */}
                 {routePopoverOpen && (
-                  <div className="absolute left-2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
+                  <div className="sigma-pop-in absolute left-2 top-[56px] z-50 bg-surface rounded-2xl p-3.5 shadow-2xl flex items-center gap-3.5">
                     <span className="absolute -top-1.5 left-4 w-3.5 h-3.5 bg-surface rotate-45" />
                     {ROUTES_LIST.map((rt) => {
                       const isSel = rt.id === selectedRouteId;
+                      const RtLogo = rt.Logo;
                       return (
                         <button
                           key={rt.id}
@@ -512,7 +461,7 @@ export default function Dashboard() {
                             isSel ? 'opacity-100' : 'opacity-75 hover:opacity-100'
                           }`}
                         >
-                          <RouteLogo kind={rt.kind} color={rt.color} className="w-11 h-11" />
+                          <RtLogo size={42} />
                           <span className="text-[13px] font-bold whitespace-nowrap">
                             {rt.shortName}
                           </span>
@@ -528,7 +477,7 @@ export default function Dashboard() {
                       }}
                       className="flex flex-col items-center gap-1.5 px-2 py-1 rounded-xl opacity-75 hover:opacity-100 cursor-pointer"
                     >
-                      <span className="w-11 h-11 rounded-xl bg-bg flex items-center justify-center">
+                      <span className="w-[42px] h-[42px] rounded-2xl bg-bg flex items-center justify-center">
                         <Plus className="w-6 h-6" />
                       </span>
                       <span className="text-[13px] font-bold text-muted">Rutas</span>
@@ -567,7 +516,7 @@ export default function Dashboard() {
                     }}
                     className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <FileText className="w-4 h-4" />
+                    <GuiaIcon size={18} />
                     <span>Guía</span>
                   </button>
                 </div>
@@ -604,15 +553,19 @@ export default function Dashboard() {
                       : node.status === 'completed'
                       ? Check
                       : node.status === 'live'
-                      ? Star
+                      ? RetoIcon
                       : node.retoNumber % 3 === 0
                       ? BookOpen
                       : node.retoNumber % 2 === 0
                       ? Headphones
                       : Lock;
 
+                  // Ilustración didáctica decorativa en hitos clave de la ruta (p.ej. Reto 8, Reto 5, Reto 2)
+                  const showIllustration =
+                    node.retoNumber === 8 || node.retoNumber === 5 || node.retoNumber === 2;
+
                   return (
-                    <div key={node.id} className="w-full flex flex-col items-center">
+                    <div key={node.id} className="w-full flex flex-col items-center relative">
                       {isNewModuleBoundary && (
                         <div className="w-full flex items-center gap-3 px-2 mb-8">
                           <div className="h-px flex-1 bg-border" />
@@ -623,6 +576,23 @@ export default function Dashboard() {
                             {node.moduleGroup}
                           </span>
                           <div className="h-px flex-1 bg-border" />
+                        </div>
+                      )}
+
+                      {/* Ilustración didáctica SVG en los flancos de la ruta (visible en sm+ sin ocupar ancho en móvil estrecho) */}
+                      {showIllustration && (
+                        <div
+                          className={`hidden sm:block pointer-events-none absolute top-1/2 -translate-y-1/2 opacity-85 ${
+                            node.offsetX > 0 ? 'left-3' : 'right-3'
+                          }`}
+                        >
+                          {node.retoNumber === 8 ? (
+                            <RutaIlustracionGeometria width={128} />
+                          ) : node.retoNumber === 5 ? (
+                            <RutaIlustracionGrafica width={128} />
+                          ) : (
+                            <RutaIlustracionCompas width={128} />
+                          )}
                         </div>
                       )}
 
@@ -639,7 +609,7 @@ export default function Dashboard() {
                             type="button"
                             onClick={() => setOpenBubbleId(node.id)}
                             style={{ color: node.themeColor }}
-                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface font-black text-xs uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
+                            className="sigma-float-badge absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface font-black text-xs uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
                           >
                             EMPEZAR
                             <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface rotate-45" />
@@ -689,6 +659,7 @@ export default function Dashboard() {
                             }`}
                           >
                             <NodeIcon
+                              size={30}
                               className={`w-7 h-7 ${
                                 node.status === 'live' ? 'fill-current' : 'stroke-[2.4]'
                               }`}
@@ -706,9 +677,9 @@ export default function Dashboard() {
                             style={{
                               backgroundColor: node.themeColor,
                             }}
-                            className={`duo-speech-bubble fixed left-1/2 -translate-x-1/2 ${
+                            className={`sigma-pop-in fixed left-1/2 -translate-x-1/2 ${
                               openDownward ? 'top-44' : 'bottom-24'
-                            } md:absolute md:left-1/2 md:translate-x-[calc(-50%-var(--node-offset,0px))] ${
+                            } md:absolute md:left-1/2 md:-translate-x-1/2 ${
                               openDownward ? 'md:top-[calc(100%+12px)]' : 'md:bottom-[calc(100%+14px)]'
                             } z-50 w-[calc(100vw-2rem)] max-w-[330px] sm:max-w-[360px] text-white rounded-2xl p-4 shadow-2xl text-left`}
                           >
@@ -803,7 +774,7 @@ export default function Dashboard() {
                       aria-label={`${stat.label}: ${stat.value}`}
                       className="w-full py-2.5 px-2 rounded-2xl bg-surface hover:bg-th-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
-                      <IconComp className={`w-6 h-6 ${stat.color} shrink-0`} />
+                      <IconComp size={24} className={`w-6 h-6 ${stat.color} shrink-0`} />
                       <span className="text-sm sm:text-base font-black">{stat.value}</span>
                     </button>
 
@@ -890,6 +861,7 @@ export default function Dashboard() {
               </div>
             </div>
 
+            {/* MIS RUTAS MINIMALISTA CON LOS LOGOS DE IDENTIDAD SIGMA */}
             <div className="bg-surface rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-wider text-muted">
@@ -908,6 +880,7 @@ export default function Dashboard() {
               <div className="flex items-center gap-4 pt-1">
                 {ROUTES_LIST.map((rt) => {
                   const isSel = rt.id === selectedRouteId;
+                  const RtLogo = rt.Logo;
                   return (
                     <button
                       key={rt.id}
@@ -917,7 +890,7 @@ export default function Dashboard() {
                         isSel ? 'opacity-100' : 'opacity-65 hover:opacity-100'
                       }`}
                     >
-                      <RouteLogo kind={rt.kind} color={rt.color} className="w-10 h-10" />
+                      <RtLogo size={42} />
                       <span className="text-xs font-extrabold">{rt.shortName}</span>
                     </button>
                   );

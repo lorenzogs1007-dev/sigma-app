@@ -1,0 +1,13 @@
+export { SigmaLogo } from "./SigmaLogo.jsx";
+export { RouteSaber11Logo } from "./RouteSaber11Logo.jsx";
+export { RouteLecturaLogo } from "./RouteLecturaLogo.jsx";
+export { RouteCienciasLogo } from "./RouteCienciasLogo.jsx";
+export { GuiaIcon } from "./GuiaIcon.jsx";
+export { RetoIcon } from "./RetoIcon.jsx";
+export { MetaIcon } from "./MetaIcon.jsx";
+export { RachaIcon } from "./RachaIcon.jsx";
+export { ExportarIcon } from "./ExportarIcon.jsx";
+export { AnaliticaIcon } from "./AnaliticaIcon.jsx";
+export { RutaIlustracionCompas } from "./RutaIlustracionCompas.jsx";
+export { RutaIlustracionGrafica } from "./RutaIlustracionGrafica.jsx";
+export { RutaIlustracionGeometria } from "./RutaIlustracionGeometria.jsx";

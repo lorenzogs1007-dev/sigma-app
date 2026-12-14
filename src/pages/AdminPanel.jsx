@@ -28,6 +28,7 @@ import {
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import SidebarShell from '../components/layout/SidebarShell';
+import { ExportarIcon, AnaliticaIcon, RetoIcon } from '../components/brand';
 import ModalPortal from '../components/layout/ModalPortal';
 import MathRenderer from '../components/math/MathRenderer';
 import CustomVisualRenderer from '../components/math/CustomVisualRenderer';
@@ -734,7 +735,7 @@ export default function AdminPanel() {
     {
       id: 'excel',
       label: 'Exportar resultados consolidados e intentos a Excel (.xlsx)',
-      Icon: FileSpreadsheet,
+      Icon: ExportarIcon,
       style: 'bg-emerald-600 hover:bg-emerald-700 text-white',
       onClick: exportExcelWorkbook,
     },
