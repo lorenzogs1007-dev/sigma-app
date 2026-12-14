@@ -17,8 +17,6 @@ import {
   ArrowDown,
   Compass,
   Plus,
-  ChevronDown,
-  Route as RouteIcon,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -35,8 +33,7 @@ const DEFAULT_MODULES = [
     title: 'Porcentajes y descuentos',
     competency: 'Interpretación y Representación',
     description: 'Compara ofertas, calcula descuentos sucesivos y justifica decisiones.',
-    route_name: 'Ruta Saber 11°',
-    route_badge: 'Σ11',
+    route_name: 'Saber 11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
     passing_threshold: 80,
@@ -48,8 +45,7 @@ const DEFAULT_MODULES = [
     title: 'Ecuaciones y equivalencia',
     competency: 'Formulación y Ejecución',
     description: 'Modela situaciones cotidianas con ecuaciones lineales y valida soluciones.',
-    route_name: 'Ruta Saber 11°',
-    route_badge: 'Σ11',
+    route_name: 'Saber 11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
     passing_threshold: 80,
@@ -61,8 +57,7 @@ const DEFAULT_MODULES = [
     title: 'Funciones y relaciones',
     competency: 'Interpretación y Representación',
     description: 'Analiza tablas, tasas de cambio, gráficas y modelos lineales.',
-    route_name: 'Ruta Saber 11°',
-    route_badge: 'Σ11',
+    route_name: 'Saber 11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
     passing_threshold: 80,
@@ -74,8 +69,7 @@ const DEFAULT_MODULES = [
     title: 'Áreas y perímetros',
     competency: 'Formulación y Ejecución',
     description: 'Resuelve problemas geométricos de perímetros, áreas y escalamiento en SVG.',
-    route_name: 'Ruta Saber 11°',
-    route_badge: 'Σ11',
+    route_name: 'Saber 11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
     passing_threshold: 80,
@@ -87,8 +81,7 @@ const DEFAULT_MODULES = [
     title: 'Estadística y probabilidad',
     competency: 'Argumentación',
     description: 'Interpreta tablas de frecuencia, gráficas de barras, media y probabilidad.',
-    route_name: 'Ruta Saber 11°',
-    route_badge: 'Σ11',
+    route_name: 'Saber 11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
     passing_threshold: 80,
@@ -96,32 +89,86 @@ const DEFAULT_MODULES = [
   },
 ];
 
-const AVAILABLE_ROUTES = [
+const ROUTES_LIST = [
   {
-    id: 'Ruta Saber 11°',
-    name: 'Ruta Saber 11°',
-    subtitle: 'Matemáticas · Razonamiento Cuantitativo',
-    badge: 'Σ11',
-    bgColor: '#7544df',
-    active: true,
+    id: 'saber11',
+    shortName: 'Saber 11',
+    color: '#7544df',
+    available: true,
+    kind: 'math',
   },
   {
-    id: 'Ruta Lectura Crítica',
-    name: 'Lectura Crítica',
-    subtitle: 'Comprensión textual y argumentación (Próximamente)',
-    badge: 'LC',
-    bgColor: '#2563eb',
-    active: false,
+    id: 'lectura',
+    shortName: 'Lectura',
+    color: '#2563eb',
+    available: false,
+    kind: 'reading',
   },
   {
-    id: 'Ruta Ciencias Naturales',
-    name: 'Ciencias Naturales',
-    subtitle: 'Indagación, física, química y biología (Próximamente)',
-    badge: 'CN',
-    bgColor: '#059669',
-    active: false,
+    id: 'ciencias',
+    shortName: 'Ciencias',
+    color: '#0d9488',
+    available: false,
+    kind: 'science',
   },
 ];
+
+function RouteLogo({ kind, color, className = 'w-8 h-8' }) {
+  if (kind === 'reading') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} style={{ color }}>
+        <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
+        <path
+          d="M12 12h12M12 18h12M12 24h8"
+          stroke="currentColor"
+          strokeWidth="2.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'science') {
+    return (
+      <svg viewBox="0 0 36 36" className={className} style={{ color }}>
+        <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
+        <circle cx="18" cy="18" r="3.2" fill="currentColor" />
+        <ellipse
+          cx="18"
+          cy="18"
+          rx="9"
+          ry="4.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          transform="rotate(30 18 18)"
+        />
+        <ellipse
+          cx="18"
+          cy="18"
+          rx="9"
+          ry="4.2"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          transform="rotate(-30 18 18)"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 36 36" className={className} style={{ color }}>
+      <rect x="6" y="6" width="24" height="24" rx="7" fill="currentColor" fillOpacity="0.16" />
+      <path
+        d="M23 12.5H13.5l5.5 5.5-5.5 5.5H23"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 const DUO_WAVE_X = [0, 45, 70, 45, 0, -45, -70, -45];
 
@@ -135,9 +182,9 @@ export default function Dashboard() {
   const [progressStats, setProgressStats] = useState({});
   const [passedFromAttempts, setPassedFromAttempts] = useState({});
   const [passingThreshold, setPassingThreshold] = useState(80);
-  const [selectedRoute, setSelectedRoute] = useState('Ruta Saber 11°');
-  const [routeDropdownOpen, setRouteDropdownOpen] = useState(false);
-  const [isAddRouteModalOpen, setIsAddRouteModalOpen] = useState(false);
+  const [selectedRouteId, setSelectedRouteId] = useState('saber11');
+  const [routePopoverOpen, setRoutePopoverOpen] = useState(false);
+  const [routeToast, setRouteToast] = useState('');
   const [openBubbleId, setOpenBubbleId] = useState(null);
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
   const [isGeneralGuideOpen, setIsGeneralGuideOpen] = useState(false);
@@ -149,6 +196,24 @@ export default function Dashboard() {
   });
 
   const isStaff = profile?.role === 'teacher' || profile?.role === 'admin';
+
+  const triggerRouteNotice = (msg) => {
+    setRouteToast(msg);
+    setTimeout(() => {
+      setRouteToast((prev) => (prev === msg ? '' : prev));
+    }, 2400);
+  };
+
+  const handleSelectRoute = (rt) => {
+    if (rt.available) {
+      setSelectedRouteId(rt.id);
+      setRoutePopoverOpen(false);
+      triggerRouteNotice(`Ruta ${rt.shortName} activa`);
+    } else {
+      setRoutePopoverOpen(false);
+      triggerRouteNotice(`${rt.shortName} disponible próximamente`);
+    }
+  };
 
   useEffect(() => {
     const loadData = async () => {
@@ -196,10 +261,12 @@ export default function Dashboard() {
       const passedMap = {};
       (attempts || []).forEach((att) => {
         const modObj = rawMods.find((m) => m.id === att.module_id);
-        const reqPct = Number(modObj?.passing_threshold) || Number(thresholdSetting?.value?.percent) || 80;
+        const reqPct =
+          Number(modObj?.passing_threshold) || Number(thresholdSetting?.value?.percent) || 80;
         const totalQuestionsInChallenge = qCounts[att.module_id] || Number(att.total_count) || 0;
         if (totalQuestionsInChallenge > 0) {
-          const realPctOverChallenge = (Number(att.correct_count || 0) / totalQuestionsInChallenge) * 100;
+          const realPctOverChallenge =
+            (Number(att.correct_count || 0) / totalQuestionsInChallenge) * 100;
           if (realPctOverChallenge >= reqPct) {
             passedMap[att.module_id] = true;
           }
@@ -269,7 +336,6 @@ export default function Dashboard() {
       retoNumber: idx + 1,
       moduleGroup: mod.module_group || `Módulo ${Math.floor(idx / 5) + 1}`,
       themeColor: mod.theme_color || (idx >= 5 ? '#0d9488' : '#7544df'),
-      routeBadge: mod.route_badge || 'Σ11',
       reqPct,
       totalInChallenge,
       numer,
@@ -286,8 +352,7 @@ export default function Dashboard() {
     logicalNodes.find((n) => n.status !== 'inactive') ||
     logicalNodes[0];
 
-  const currentRouteMeta =
-    AVAILABLE_ROUTES.find((r) => r.name === selectedRoute) || AVAILABLE_ROUTES[0];
+  const currentRoute = ROUTES_LIST.find((r) => r.id === selectedRouteId) || ROUTES_LIST[0];
 
   const updateVisibleModuleOnScroll = () => {
     const anchorY = 180;
@@ -382,83 +447,71 @@ export default function Dashboard() {
       <div
         ref={mobileRouteRef}
         onScroll={updateVisibleModuleOnScroll}
-        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-10 md:pb-16"
+        className="h-[calc(100dvh-4.5rem)] md:h-auto overflow-y-auto md:overflow-visible max-w-5xl mx-auto px-3 sm:px-6 pt-2 pb-10 md:pb-16"
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
-          setRouteDropdownOpen(false);
+          setRoutePopoverOpen(false);
         }}
       >
+        {routeToast && (
+          <div className="fixed top-4 right-4 z-50 px-3.5 py-2 rounded-xl bg-surface text-xs font-bold shadow-lg">
+            {routeToast}
+          </div>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          <section className="lg:col-span-7 space-y-4">
-            <div className="relative lg:hidden" onClick={(e) => e.stopPropagation()}>
-              <div className="flex items-center justify-between gap-2 px-1 py-1 bg-surface/80 border border-border rounded-2xl tabular-nums">
+          <section className="lg:col-span-7 space-y-3">
+            {/* BLOQUE SUPERIOR FIJO: indicadores grandes sin barra ni bordes + banner del módulo */}
+            <div className="sticky top-0 md:top-2 z-30 bg-bg/95 backdrop-blur-xs pt-1 pb-2 space-y-2.5">
+              {/* Fila superior en móvil y tableta: logo limpio de ruta + indicadores grandes */}
+              <div className="relative lg:hidden flex items-center justify-between px-2 py-1 tabular-nums" onClick={(e) => e.stopPropagation()}>
                 <button
                   type="button"
-                  onClick={() => setRouteDropdownOpen((o) => !o)}
-                  title="Cambiar o agregar ruta"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-primary-soft text-primary font-black text-xs cursor-pointer"
+                  onClick={() => setRoutePopoverOpen((o) => !o)}
+                  title={currentRoute.shortName}
+                  className="flex items-center gap-1.5 cursor-pointer"
                 >
-                  <span
-                    style={{ backgroundColor: currentRouteMeta.bgColor }}
-                    className="w-6 h-6 rounded-lg text-white font-black text-[10px] flex items-center justify-center"
-                  >
-                    {currentRouteMeta.badge}
-                  </span>
-                  <ChevronDown className="w-3.5 h-3.5" />
+                  <RouteLogo
+                    kind={currentRoute.kind}
+                    color={currentRoute.color}
+                    className="w-8 h-8"
+                  />
                 </button>
 
-                <div className="flex items-center gap-3 pr-2 text-xs font-black">
-                  <span className="inline-flex items-center gap-1 text-amber-500">
-                    <Zap className="w-4 h-4" />
+                <div className="flex items-center gap-4 text-sm font-black">
+                  <span className="inline-flex items-center gap-1.5 text-amber-500">
+                    <Zap className="w-5 h-5" />
                     {profile?.xp ?? 0}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-emerald-500">
-                    <Target className="w-4 h-4" />
+                  <span className="inline-flex items-center gap-1.5 text-emerald-500">
+                    <Target className="w-5 h-5" />
                     {accuracy}%
                   </span>
-                  <span className="inline-flex items-center gap-1 text-primary">
-                    <Award className="w-4 h-4" />
+                  <span className="inline-flex items-center gap-1.5 text-primary">
+                    <Award className="w-5 h-5" />
                     {completedCount}/{activeNodes.length}
                   </span>
                 </div>
-              </div>
 
-              {routeDropdownOpen && (
-                <div className="mt-2 p-3 rounded-2xl bg-surface border border-border shadow-xl z-40 space-y-2">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-muted px-1">
-                    Rutas disponibles
-                  </p>
-                  <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
-                    {AVAILABLE_ROUTES.map((rt) => {
-                      const isSel = rt.name === selectedRoute;
+                {/* Bocadillo flotante sobre la vista sin desplazar hacia abajo */}
+                {routePopoverOpen && (
+                  <div className="absolute left-1 top-full mt-2 z-50 bg-surface rounded-2xl p-3 shadow-2xl flex items-center gap-3">
+                    <span className="absolute -top-1.5 left-4 w-3 h-3 bg-surface rotate-45" />
+                    {ROUTES_LIST.map((rt) => {
+                      const isSel = rt.id === selectedRouteId;
                       return (
                         <button
                           key={rt.id}
                           type="button"
-                          onClick={() => {
-                            if (rt.active) {
-                              setSelectedRoute(rt.name);
-                              setRouteDropdownOpen(false);
-                            } else {
-                              setIsAddRouteModalOpen(true);
-                              setRouteDropdownOpen(false);
-                            }
-                          }}
-                          className={`flex flex-col items-center gap-1 min-w-[76px] p-2 rounded-xl border transition-colors cursor-pointer ${
-                            isSel
-                              ? 'border-primary bg-primary-soft/60'
-                              : 'border-border bg-bg hover:bg-th-subtle'
+                          onClick={() => handleSelectRoute(rt)}
+                          className={`flex flex-col items-center gap-1 px-2 py-1 rounded-xl transition-opacity cursor-pointer ${
+                            isSel ? 'opacity-100' : 'opacity-75 hover:opacity-100'
                           }`}
                         >
-                          <span
-                            style={{ backgroundColor: rt.bgColor }}
-                            className="w-10 h-10 rounded-xl text-white font-black text-xs flex items-center justify-center shadow-xs"
-                          >
-                            {rt.badge}
-                          </span>
-                          <span className="text-[11px] font-bold truncate max-w-[72px]">
-                            {rt.name.replace('Ruta ', '')}
+                          <RouteLogo kind={rt.kind} color={rt.color} className="w-10 h-10" />
+                          <span className="text-xs font-extrabold whitespace-nowrap">
+                            {rt.shortName}
                           </span>
                         </button>
                       );
@@ -467,53 +520,54 @@ export default function Dashboard() {
                     <button
                       type="button"
                       onClick={() => {
-                        setRouteDropdownOpen(false);
-                        setIsAddRouteModalOpen(true);
+                        setRoutePopoverOpen(false);
+                        triggerRouteNotice('Próximamente podrás crear nuevas rutas');
                       }}
-                      className="flex flex-col items-center gap-1 min-w-[76px] p-2 rounded-xl border border-dashed border-border hover:bg-th-subtle cursor-pointer"
+                      className="flex flex-col items-center gap-1 px-2 py-1 rounded-xl opacity-70 hover:opacity-100 cursor-pointer"
                     >
-                      <span className="w-10 h-10 rounded-xl bg-bg flex items-center justify-center text-muted">
+                      <span className="w-10 h-10 rounded-xl bg-bg flex items-center justify-center">
                         <Plus className="w-5 h-5" />
                       </span>
-                      <span className="text-[11px] font-bold text-muted">Rutas</span>
+                      <span className="text-xs font-bold text-muted">Rutas</span>
                     </button>
                   </div>
+                )}
+              </div>
+
+              {/* Banner del Módulo activo */}
+              <div
+                style={{ backgroundColor: activeHeaderModule.color }}
+                className="rounded-2xl text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3 transition-colors duration-300"
+              >
+                <h1 className="text-base sm:text-lg font-black tracking-tight truncate">
+                  {activeHeaderModule.name}
+                </h1>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      scrollToBottomStart();
+                    }}
+                    title="Bajar al Reto 1 (inicio)"
+                    className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
+                  >
+                    <ArrowDown className="w-4 h-4" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsGeneralGuideOpen(true);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4" />
+                    <span>Guía</span>
+                  </button>
                 </div>
-              )}
-            </div>
-
-            <div
-              style={{ backgroundColor: activeHeaderModule.color }}
-              className="sticky top-0 md:top-3 z-30 rounded-2xl text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3 transition-colors duration-300"
-            >
-              <h1 className="text-base sm:text-lg font-black tracking-tight truncate">
-                {activeHeaderModule.name}
-              </h1>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    scrollToBottomStart();
-                  }}
-                  title="Bajar al Reto 1 (inicio)"
-                  className="p-2 rounded-xl bg-white/15 hover:bg-white/25 transition-colors cursor-pointer"
-                >
-                  <ArrowDown className="w-4 h-4" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsGeneralGuideOpen(true);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-extrabold uppercase tracking-wide flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <FileText className="w-4 h-4" />
-                  <span>Guía</span>
-                </button>
               </div>
             </div>
 
@@ -582,10 +636,10 @@ export default function Dashboard() {
                             type="button"
                             onClick={() => setOpenBubbleId(node.id)}
                             style={{ color: node.themeColor }}
-                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface border border-border font-black text-[11px] uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
+                            className="duo-start-tag absolute -top-11 left-1/2 px-3.5 py-1.5 rounded-xl bg-surface font-black text-[11px] uppercase tracking-wider shadow-md whitespace-nowrap z-20 cursor-pointer"
                           >
                             EMPEZAR
-                            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface border-r border-b border-border rotate-45" />
+                            <span className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-2.5 h-2.5 bg-surface rotate-45" />
                           </button>
                         )}
 
@@ -752,7 +806,7 @@ export default function Dashboard() {
                     <button
                       type="button"
                       aria-label={`${stat.label}: ${stat.value}`}
-                      className="w-full py-2.5 px-2 rounded-2xl bg-surface hover:bg-th-subtle border border-border flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="w-full py-2.5 px-2 rounded-2xl bg-surface hover:bg-th-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <IconComp className={`w-6 h-6 ${stat.color} shrink-0`} />
                       <span className="text-sm sm:text-base font-black">{stat.value}</span>
@@ -761,7 +815,7 @@ export default function Dashboard() {
                     <div
                       className={`${
                         isTipOpen ? 'block' : 'hidden group-hover:block'
-                      } absolute right-0 top-[calc(100%+8px)] w-56 p-3 rounded-2xl bg-surface border border-border shadow-xl z-40 text-left`}
+                      } absolute right-0 top-[calc(100%+8px)] w-56 p-3 rounded-2xl bg-surface shadow-xl z-40 text-left`}
                     >
                       <p className="text-xs font-extrabold text-text">{stat.label}</p>
                       <p className="text-[11px] text-muted mt-0.5 leading-snug">{stat.detail}</p>
@@ -771,7 +825,7 @@ export default function Dashboard() {
               })}
             </div>
 
-            <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-3">
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 space-y-3">
               <span className="text-[11px] font-black uppercase tracking-wider text-muted">
                 LIGAS ACADÉMICAS
               </span>
@@ -790,13 +844,13 @@ export default function Dashboard() {
 
               <Link
                 to="/ligas"
-                className="block w-full py-2.5 px-4 rounded-xl border border-border hover:bg-th-subtle text-center text-xs font-extrabold text-primary uppercase tracking-wider transition-colors"
+                className="block w-full py-2.5 px-4 rounded-xl bg-bg hover:bg-th-subtle text-center text-xs font-extrabold text-primary uppercase tracking-wider transition-colors"
               >
                 Ver tabla de posiciones
               </Link>
             </div>
 
-            <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-4">
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-extrabold">Desafíos del día</h2>
                 <Link to="/desafios" className="text-xs font-extrabold text-primary uppercase hover:underline">
@@ -841,58 +895,36 @@ export default function Dashboard() {
               </div>
             </div>
 
-            <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-3">
+            {/* MIS RUTAS: minimalista, sin bordes ni cajas internas de distinto color */}
+            <div className="bg-surface rounded-2xl p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-black uppercase tracking-wider text-muted">
                   MIS RUTAS
                 </span>
                 <button
                   type="button"
-                  onClick={() => setIsAddRouteModalOpen(true)}
+                  onClick={() => triggerRouteNotice('Próximamente podrás agregar nuevas rutas')}
                   className="text-xs font-extrabold text-primary inline-flex items-center gap-1 hover:underline cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Agregar</span>
+                  <span>Rutas</span>
                 </button>
               </div>
 
-              <div className="space-y-2">
-                {AVAILABLE_ROUTES.map((rt) => {
-                  const isSel = rt.name === selectedRoute;
+              <div className="flex items-center gap-4 pt-1">
+                {ROUTES_LIST.map((rt) => {
+                  const isSel = rt.id === selectedRouteId;
                   return (
                     <button
                       key={rt.id}
                       type="button"
-                      onClick={() => {
-                        if (rt.active) {
-                          setSelectedRoute(rt.name);
-                        } else {
-                          setIsAddRouteModalOpen(true);
-                        }
-                      }}
-                      className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
-                        isSel
-                          ? 'border-primary bg-primary-soft/50'
-                          : 'border-border bg-bg hover:bg-th-subtle'
+                      onClick={() => handleSelectRoute(rt)}
+                      className={`flex flex-col items-center gap-1.5 py-1 px-2 rounded-xl transition-opacity cursor-pointer ${
+                        isSel ? 'opacity-100' : 'opacity-65 hover:opacity-100'
                       }`}
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          style={{ backgroundColor: rt.bgColor }}
-                          className="w-9 h-9 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs"
-                        >
-                          {rt.badge}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-extrabold truncate">{rt.name}</p>
-                          <p className="text-[11px] text-muted truncate">{rt.subtitle}</p>
-                        </div>
-                      </div>
-                      {isSel && (
-                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-primary text-white shrink-0">
-                          Activa
-                        </span>
-                      )}
+                      <RouteLogo kind={rt.kind} color={rt.color} className="w-10 h-10" />
+                      <span className="text-xs font-extrabold">{rt.shortName}</span>
                     </button>
                   );
                 })}
@@ -901,64 +933,6 @@ export default function Dashboard() {
           </aside>
         </div>
       </div>
-
-      <ModalPortal isOpen={isAddRouteModalOpen} onClose={() => setIsAddRouteModalOpen(false)}>
-        <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <RouteIcon className="w-5 h-5 text-primary" />
-            <div>
-              <h2 className="font-extrabold text-sm">Catálogo de Rutas y Cursos</h2>
-              <p className="text-[11px] text-muted">Cambia entre rutas activas o prepara nuevas asignaturas</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setIsAddRouteModalOpen(false)}
-            className="p-1.5 rounded-xl hover:bg-surface cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-3 text-xs">
-          {AVAILABLE_ROUTES.map((rt) => (
-            <div
-              key={rt.id}
-              className="p-3.5 rounded-2xl bg-bg border border-border flex items-center justify-between gap-3"
-            >
-              <div className="flex items-center gap-3">
-                <span
-                  style={{ backgroundColor: rt.bgColor }}
-                  className="w-11 h-11 rounded-xl text-white font-black text-sm flex items-center justify-center shrink-0"
-                >
-                  {rt.badge}
-                </span>
-                <div>
-                  <p className="font-extrabold text-sm">{rt.name}</p>
-                  <p className="text-muted">{rt.subtitle}</p>
-                </div>
-              </div>
-
-              {rt.active ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedRoute(rt.name);
-                    setIsAddRouteModalOpen(false);
-                  }}
-                  className="px-3.5 py-2 rounded-xl bg-primary text-white font-extrabold cursor-pointer"
-                >
-                  Usar ruta
-                </button>
-              ) : (
-                <span className="px-3 py-1.5 rounded-xl bg-th-subtle text-muted font-bold">
-                  Próximamente
-                </span>
-              )}
-            </div>
-          ))}
-        </div>
-      </ModalPortal>
 
       <ModalPortal isOpen={isGeneralGuideOpen} onClose={() => setIsGeneralGuideOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
@@ -980,7 +954,7 @@ export default function Dashboard() {
 
         <div className="p-5 overflow-y-auto space-y-4 text-xs">
           {STAGE_GENERAL_GUIDE.sections.map((sec) => (
-            <div key={sec.code} className="p-4 rounded-2xl bg-bg border border-border space-y-2">
+            <div key={sec.code} className="p-4 rounded-2xl bg-bg space-y-2">
               <div className="flex items-center gap-2">
                 <span className="px-2 py-0.5 rounded-md bg-primary-soft text-primary font-black text-[10px]">
                   {sec.code}
@@ -990,7 +964,7 @@ export default function Dashboard() {
               <p className="text-muted leading-relaxed">
                 <MathRenderer text={sec.theory} />
               </p>
-              <div className="p-2.5 rounded-xl bg-surface border border-border text-center overflow-x-auto">
+              <div className="p-2.5 rounded-xl bg-surface text-center overflow-x-auto">
                 <MathRenderer text={`$$${sec.formula}$$`} />
               </div>
             </div>
