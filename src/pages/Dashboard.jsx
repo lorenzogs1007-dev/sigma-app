@@ -16,6 +16,9 @@ import {
   Zap,
   ArrowDown,
   Compass,
+  Plus,
+  ChevronDown,
+  Route as RouteIcon,
   X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -32,8 +35,11 @@ const DEFAULT_MODULES = [
     title: 'Porcentajes y descuentos',
     competency: 'Interpretación y Representación',
     description: 'Compara ofertas, calcula descuentos sucesivos y justifica decisiones.',
+    route_name: 'Ruta Saber 11°',
+    route_badge: 'Σ11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
+    passing_threshold: 80,
     is_active: true,
   },
   {
@@ -42,8 +48,11 @@ const DEFAULT_MODULES = [
     title: 'Ecuaciones y equivalencia',
     competency: 'Formulación y Ejecución',
     description: 'Modela situaciones cotidianas con ecuaciones lineales y valida soluciones.',
+    route_name: 'Ruta Saber 11°',
+    route_badge: 'Σ11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
+    passing_threshold: 80,
     is_active: true,
   },
   {
@@ -52,8 +61,11 @@ const DEFAULT_MODULES = [
     title: 'Funciones y relaciones',
     competency: 'Interpretación y Representación',
     description: 'Analiza tablas, tasas de cambio, gráficas y modelos lineales.',
+    route_name: 'Ruta Saber 11°',
+    route_badge: 'Σ11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
+    passing_threshold: 80,
     is_active: true,
   },
   {
@@ -62,8 +74,11 @@ const DEFAULT_MODULES = [
     title: 'Áreas y perímetros',
     competency: 'Formulación y Ejecución',
     description: 'Resuelve problemas geométricos de perímetros, áreas y escalamiento en SVG.',
+    route_name: 'Ruta Saber 11°',
+    route_badge: 'Σ11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
+    passing_threshold: 80,
     is_active: true,
   },
   {
@@ -72,9 +87,39 @@ const DEFAULT_MODULES = [
     title: 'Estadística y probabilidad',
     competency: 'Argumentación',
     description: 'Interpreta tablas de frecuencia, gráficas de barras, media y probabilidad.',
+    route_name: 'Ruta Saber 11°',
+    route_badge: 'Σ11',
     module_group: 'Módulo 1 · Fundamentos Saber 11°',
     theme_color: '#7544df',
+    passing_threshold: 80,
     is_active: true,
+  },
+];
+
+const AVAILABLE_ROUTES = [
+  {
+    id: 'Ruta Saber 11°',
+    name: 'Ruta Saber 11°',
+    subtitle: 'Matemáticas · Razonamiento Cuantitativo',
+    badge: 'Σ11',
+    bgColor: '#7544df',
+    active: true,
+  },
+  {
+    id: 'Ruta Lectura Crítica',
+    name: 'Lectura Crítica',
+    subtitle: 'Comprensión textual y argumentación (Próximamente)',
+    badge: 'LC',
+    bgColor: '#2563eb',
+    active: false,
+  },
+  {
+    id: 'Ruta Ciencias Naturales',
+    name: 'Ciencias Naturales',
+    subtitle: 'Indagación, física, química y biología (Próximamente)',
+    badge: 'CN',
+    bgColor: '#059669',
+    active: false,
   },
 ];
 
@@ -86,15 +131,18 @@ export default function Dashboard() {
   const nodeRefs = useRef({});
 
   const [modules, setModules] = useState(DEFAULT_MODULES);
+  const [questionCountsByMod, setQuestionCountsByMod] = useState({});
   const [progressStats, setProgressStats] = useState({});
   const [passedFromAttempts, setPassedFromAttempts] = useState({});
   const [passingThreshold, setPassingThreshold] = useState(80);
+  const [selectedRoute, setSelectedRoute] = useState('Ruta Saber 11°');
+  const [routeDropdownOpen, setRouteDropdownOpen] = useState(false);
+  const [isAddRouteModalOpen, setIsAddRouteModalOpen] = useState(false);
   const [openBubbleId, setOpenBubbleId] = useState(null);
   const [openStatTooltip, setOpenStatTooltip] = useState(null);
   const [isGeneralGuideOpen, setIsGeneralGuideOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
-  // Módulo activo según la posición de scroll en la ruta
   const [activeHeaderModule, setActiveHeaderModule] = useState({
     name: 'Módulo 1 · Fundamentos Saber 11°',
     color: '#7544df',
@@ -108,7 +156,7 @@ export default function Dashboard() {
         setLoading(false);
         return;
       }
-      const [{ data: mods }, { data: prog }, { data: thresholdSetting }, { data: attempts }] =
+      const [{ data: mods }, { data: prog }, { data: thresholdSetting }, { data: attempts }, { data: qs }] =
         await Promise.all([
           supabase.from('modules').select('*').order('order_index'),
           supabase
@@ -118,13 +166,20 @@ export default function Dashboard() {
           supabase.from('app_settings').select('value').eq('key', 'passing_threshold').maybeSingle(),
           supabase
             .from('challenge_attempts')
-            .select('module_id, passed, score_pct')
+            .select('module_id, passed, score_pct, total_count, correct_count')
             .eq('user_id', user.id),
+          supabase.from('questions').select('id, module_id'),
         ]);
 
       if (thresholdSetting?.value?.percent) {
         setPassingThreshold(Number(thresholdSetting.value.percent));
       }
+
+      const qCounts = {};
+      (qs || []).forEach((q) => {
+        qCounts[q.module_id] = (qCounts[q.module_id] || 0) + 1;
+      });
+      setQuestionCountsByMod(qCounts);
 
       const rawMods = mods && mods.length > 0 ? mods : DEFAULT_MODULES;
       const visibleMods = isStaff ? rawMods : rawMods.filter((m) => m.is_active !== false);
@@ -140,7 +195,15 @@ export default function Dashboard() {
 
       const passedMap = {};
       (attempts || []).forEach((att) => {
-        if (att.passed) passedMap[att.module_id] = true;
+        const modObj = rawMods.find((m) => m.id === att.module_id);
+        const reqPct = Number(modObj?.passing_threshold) || Number(thresholdSetting?.value?.percent) || 80;
+        const totalQuestionsInChallenge = qCounts[att.module_id] || Number(att.total_count) || 0;
+        if (totalQuestionsInChallenge > 0) {
+          const realPctOverChallenge = (Number(att.correct_count || 0) / totalQuestionsInChallenge) * 100;
+          if (realPctOverChallenge >= reqPct) {
+            passedMap[att.module_id] = true;
+          }
+        }
       });
       setPassedFromAttempts(passedMap);
 
@@ -172,22 +235,22 @@ export default function Dashboard() {
   const isNodePassed = (mod) => {
     if (passedFromAttempts[mod.id]) return true;
     const reqPct = Number(mod.passing_threshold) || passingThreshold;
+    const totalInChallenge = questionCountsByMod[mod.id] || 0;
     const st = progressStats[mod.id];
-    if (!st) return false;
-    const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
+    if (!st || totalInChallenge === 0) return false;
     const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
-    if (denom === 0) return false;
-    return Math.round((numer / denom) * 100) >= reqPct;
+    const pctOverTotalChallenge = (numer / totalInChallenge) * 100;
+    return pctOverTotalChallenge >= reqPct;
   };
 
-  // Numeración incremental continua: Reto 1, Reto 2, ..., Reto N sin importar el módulo
   const logicalNodes = modules.map((mod, idx) => {
     const isInactive = mod.is_active === false;
     const reqPct = Number(mod.passing_threshold) || passingThreshold;
+    const totalInChallenge = questionCountsByMod[mod.id] || 0;
     const st = progressStats[mod.id] || { total: 0, correct: 0, firstTotal: 0, firstCorrect: 0 };
-    const denom = st.firstTotal > 0 ? st.firstTotal : st.total;
     const numer = st.firstTotal > 0 ? st.firstCorrect : st.correct;
-    const firstAcc = denom > 0 ? Math.round((numer / denom) * 100) : 0;
+    const challengePct =
+      totalInChallenge > 0 ? Math.min(100, Math.round((numer / totalInChallenge) * 100)) : 0;
 
     const isCompleted = !isInactive && isNodePassed(mod);
     const prevMod = idx > 0 ? modules[idx - 1] : null;
@@ -206,10 +269,13 @@ export default function Dashboard() {
       retoNumber: idx + 1,
       moduleGroup: mod.module_group || `Módulo ${Math.floor(idx / 5) + 1}`,
       themeColor: mod.theme_color || (idx >= 5 ? '#0d9488' : '#7544df'),
+      routeBadge: mod.route_badge || 'Σ11',
       reqPct,
+      totalInChallenge,
+      numer,
       offsetX: DUO_WAVE_X[idx % DUO_WAVE_X.length],
       stats: st,
-      firstAcc,
+      challengePct,
       status,
     };
   });
@@ -220,9 +286,11 @@ export default function Dashboard() {
     logicalNodes.find((n) => n.status !== 'inactive') ||
     logicalNodes[0];
 
-  // Detectar al hacer scroll qué módulo está en la parte superior visible para actualizar el color y nombre de la cabecera
+  const currentRouteMeta =
+    AVAILABLE_ROUTES.find((r) => r.name === selectedRoute) || AVAILABLE_ROUTES[0];
+
   const updateVisibleModuleOnScroll = () => {
-    const anchorY = 170;
+    const anchorY = 180;
     let bestNode = null;
     let bestDist = Infinity;
 
@@ -272,6 +340,7 @@ export default function Dashboard() {
   }, [loading]);
 
   const activeNodes = logicalNodes.filter((n) => n.status !== 'inactive');
+  const completedCount = activeNodes.filter((n) => n.status === 'completed').length;
 
   const topStats = [
     {
@@ -300,9 +369,9 @@ export default function Dashboard() {
     },
     {
       id: 'rank',
-      value: `${activeNodes.filter((n) => n.status === 'completed').length}/${activeNodes.length}`,
+      value: `${completedCount}/${activeNodes.length}`,
       label: 'Retos superados',
-      detail: 'Retos completados cumpliendo la meta sin repetición.',
+      detail: 'Retos aprobados cumpliendo el porcentaje sobre el total de preguntas.',
       color: 'text-primary',
       Icon: Award,
     },
@@ -317,11 +386,102 @@ export default function Dashboard() {
         onClick={() => {
           setOpenBubbleId(null);
           setOpenStatTooltip(null);
+          setRouteDropdownOpen(false);
         }}
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
-          <section className="lg:col-span-7 space-y-6">
-            {/* CABECERA FIJA: muestra ÚNICAMENTE el nombre del Módulo en grande y cambia de color con el scroll */}
+          <section className="lg:col-span-7 space-y-4">
+            <div className="relative lg:hidden" onClick={(e) => e.stopPropagation()}>
+              <div className="flex items-center justify-between gap-2 px-1 py-1 bg-surface/80 border border-border rounded-2xl tabular-nums">
+                <button
+                  type="button"
+                  onClick={() => setRouteDropdownOpen((o) => !o)}
+                  title="Cambiar o agregar ruta"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-primary-soft text-primary font-black text-xs cursor-pointer"
+                >
+                  <span
+                    style={{ backgroundColor: currentRouteMeta.bgColor }}
+                    className="w-6 h-6 rounded-lg text-white font-black text-[10px] flex items-center justify-center"
+                  >
+                    {currentRouteMeta.badge}
+                  </span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+
+                <div className="flex items-center gap-3 pr-2 text-xs font-black">
+                  <span className="inline-flex items-center gap-1 text-amber-500">
+                    <Zap className="w-4 h-4" />
+                    {profile?.xp ?? 0}
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-emerald-500">
+                    <Target className="w-4 h-4" />
+                    {accuracy}%
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-primary">
+                    <Award className="w-4 h-4" />
+                    {completedCount}/{activeNodes.length}
+                  </span>
+                </div>
+              </div>
+
+              {routeDropdownOpen && (
+                <div className="mt-2 p-3 rounded-2xl bg-surface border border-border shadow-xl z-40 space-y-2">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-muted px-1">
+                    Rutas disponibles
+                  </p>
+                  <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                    {AVAILABLE_ROUTES.map((rt) => {
+                      const isSel = rt.name === selectedRoute;
+                      return (
+                        <button
+                          key={rt.id}
+                          type="button"
+                          onClick={() => {
+                            if (rt.active) {
+                              setSelectedRoute(rt.name);
+                              setRouteDropdownOpen(false);
+                            } else {
+                              setIsAddRouteModalOpen(true);
+                              setRouteDropdownOpen(false);
+                            }
+                          }}
+                          className={`flex flex-col items-center gap-1 min-w-[76px] p-2 rounded-xl border transition-colors cursor-pointer ${
+                            isSel
+                              ? 'border-primary bg-primary-soft/60'
+                              : 'border-border bg-bg hover:bg-th-subtle'
+                          }`}
+                        >
+                          <span
+                            style={{ backgroundColor: rt.bgColor }}
+                            className="w-10 h-10 rounded-xl text-white font-black text-xs flex items-center justify-center shadow-xs"
+                          >
+                            {rt.badge}
+                          </span>
+                          <span className="text-[11px] font-bold truncate max-w-[72px]">
+                            {rt.name.replace('Ruta ', '')}
+                          </span>
+                        </button>
+                      );
+                    })}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRouteDropdownOpen(false);
+                        setIsAddRouteModalOpen(true);
+                      }}
+                      className="flex flex-col items-center gap-1 min-w-[76px] p-2 rounded-xl border border-dashed border-border hover:bg-th-subtle cursor-pointer"
+                    >
+                      <span className="w-10 h-10 rounded-xl bg-bg flex items-center justify-center text-muted">
+                        <Plus className="w-5 h-5" />
+                      </span>
+                      <span className="text-[11px] font-bold text-muted">Rutas</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div
               style={{ backgroundColor: activeHeaderModule.color }}
               className="sticky top-0 md:top-3 z-30 rounded-2xl text-white p-4 sm:px-5 sm:py-4 shadow-lg flex items-center justify-between gap-3 transition-colors duration-300"
@@ -396,7 +556,6 @@ export default function Dashboard() {
 
                   return (
                     <div key={node.id} className="w-full flex flex-col items-center">
-                      {/* Separador visual entre agrupaciones de Módulo */}
                       {isNewModuleBoundary && (
                         <div className="w-full flex items-center gap-3 px-2 mb-8">
                           <div className="h-px flex-1 bg-border" />
@@ -449,7 +608,7 @@ export default function Dashboard() {
                                 stroke={node.themeColor}
                                 strokeWidth="6"
                                 strokeDasharray="276"
-                                strokeDashoffset={276 - (276 * Math.min(node.firstAcc || 25, 100)) / 100}
+                                strokeDashoffset={276 - (276 * Math.min(node.challengePct || 20, 100)) / 100}
                                 strokeLinecap="round"
                               />
                             </svg>
@@ -507,7 +666,7 @@ export default function Dashboard() {
                             <div className="relative z-10">
                               <div className="flex items-center justify-between gap-2">
                                 <span className="text-[10px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/15">
-                                  Reto {node.retoNumber} · {node.code}
+                                  Reto {node.retoNumber} · {node.totalInChallenge} preguntas
                                 </span>
                                 <button
                                   type="button"
@@ -527,7 +686,7 @@ export default function Dashboard() {
 
                               <div className="mt-3 pt-2.5 border-t border-white/15 flex items-center justify-between text-xs font-bold tabular-nums">
                                 <span>
-                                  Sin repetición: {node.firstAcc}% ({node.stats.correct}/{node.stats.total})
+                                  Avance reto: {node.numer}/{node.totalInChallenge || 12} ({node.challengePct}%)
                                 </span>
                                 <span>Meta: {node.reqPct}%</span>
                               </div>
@@ -539,7 +698,7 @@ export default function Dashboard() {
                                   </div>
                                 ) : node.status === 'locked' ? (
                                   <div className="w-full py-2.5 px-3 rounded-xl bg-black/25 text-white/90 text-xs font-bold text-center">
-                                    Alcanza {node.reqPct}% en el Reto {node.retoNumber - 1}
+                                    Alcanza {node.reqPct}% del reto en el Reto {node.retoNumber - 1}
                                   </div>
                                 ) : (
                                   <Link
@@ -681,9 +840,125 @@ export default function Dashboard() {
                 </div>
               </div>
             </div>
+
+            <div className="bg-surface border border-border rounded-2xl p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black uppercase tracking-wider text-muted">
+                  MIS RUTAS
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setIsAddRouteModalOpen(true)}
+                  className="text-xs font-extrabold text-primary inline-flex items-center gap-1 hover:underline cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Agregar</span>
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                {AVAILABLE_ROUTES.map((rt) => {
+                  const isSel = rt.name === selectedRoute;
+                  return (
+                    <button
+                      key={rt.id}
+                      type="button"
+                      onClick={() => {
+                        if (rt.active) {
+                          setSelectedRoute(rt.name);
+                        } else {
+                          setIsAddRouteModalOpen(true);
+                        }
+                      }}
+                      className={`w-full p-2.5 rounded-xl border flex items-center justify-between gap-2.5 text-left transition-colors cursor-pointer ${
+                        isSel
+                          ? 'border-primary bg-primary-soft/50'
+                          : 'border-border bg-bg hover:bg-th-subtle'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          style={{ backgroundColor: rt.bgColor }}
+                          className="w-9 h-9 rounded-xl text-white font-black text-xs flex items-center justify-center shrink-0 shadow-xs"
+                        >
+                          {rt.badge}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-extrabold truncate">{rt.name}</p>
+                          <p className="text-[11px] text-muted truncate">{rt.subtitle}</p>
+                        </div>
+                      </div>
+                      {isSel && (
+                        <span className="text-[10px] font-black uppercase px-2 py-0.5 rounded-md bg-primary text-white shrink-0">
+                          Activa
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </aside>
         </div>
       </div>
+
+      <ModalPortal isOpen={isAddRouteModalOpen} onClose={() => setIsAddRouteModalOpen(false)}>
+        <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <RouteIcon className="w-5 h-5 text-primary" />
+            <div>
+              <h2 className="font-extrabold text-sm">Catálogo de Rutas y Cursos</h2>
+              <p className="text-[11px] text-muted">Cambia entre rutas activas o prepara nuevas asignaturas</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setIsAddRouteModalOpen(false)}
+            className="p-1.5 rounded-xl hover:bg-surface cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-3 text-xs">
+          {AVAILABLE_ROUTES.map((rt) => (
+            <div
+              key={rt.id}
+              className="p-3.5 rounded-2xl bg-bg border border-border flex items-center justify-between gap-3"
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  style={{ backgroundColor: rt.bgColor }}
+                  className="w-11 h-11 rounded-xl text-white font-black text-sm flex items-center justify-center shrink-0"
+                >
+                  {rt.badge}
+                </span>
+                <div>
+                  <p className="font-extrabold text-sm">{rt.name}</p>
+                  <p className="text-muted">{rt.subtitle}</p>
+                </div>
+              </div>
+
+              {rt.active ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedRoute(rt.name);
+                    setIsAddRouteModalOpen(false);
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-primary text-white font-extrabold cursor-pointer"
+                >
+                  Usar ruta
+                </button>
+              ) : (
+                <span className="px-3 py-1.5 rounded-xl bg-th-subtle text-muted font-bold">
+                  Próximamente
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      </ModalPortal>
 
       <ModalPortal isOpen={isGeneralGuideOpen} onClose={() => setIsGeneralGuideOpen(false)}>
         <div className="px-5 py-4 bg-th-subtle border-b border-border flex items-center justify-between">
